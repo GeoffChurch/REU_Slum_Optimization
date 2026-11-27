@@ -285,7 +285,7 @@ def run(spec: str, plan_spec: str) -> None:
     plan = replace(plan, candidates=rec)
     b = w.block()
     metric = ears.metrics.metric_of(ears.metrics.RUNTIME, device="cpu")
-    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.contrast))
+    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.world.contrast))
     out = ROWS / w.name.replace(":", "_") / plan.name
     print(f"{w.name} {plan.name}: {e.g.nt} triangles, {len(b.building_geometries)} footprints, "
           f"raster {e.ra.shape} ({time.time() - t0:.0f}s)", flush=True)

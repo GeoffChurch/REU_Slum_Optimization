@@ -74,16 +74,32 @@ A spur shortens no trip and earns nothing; the ear that later closes it is credi
 An ear is scored (gain + credit) / cost at every stage, its credit times the last step's first order
 over exact gain where the first order stands in for the exact gain (build).
 
+Where the `exact` few are rescored and the state judged is a Strategy (World, owner 2026-11-26:
+BACKLOG "Shock Reblock scored with the metric's own roads"), a required plan token in the
+contrast's place: Grounded (`gl<h>Croad`), the grounded leak's world throughout, the above;
+Conducting (`gl<h>k<kappa>`), the screen still the grounded leak's first order at h, the rescore
+the whole block's solve before and after with the grown roads conducting at kappa (growth.Road,
+the scoring metric's own road: kappa its exits' Boost.road, 10, refused otherwise) and only the
+street grounded, and the state's P (the rows' P, L_P) the same world's. Grounded, a road is the
+street moved inward and a spur's tip as good an exit as the street; conducting, the tip sits at
+its resistance back to the street times its current, and an ear that carries the spur on to the
+other side lowers that. In both the ears are built as grown triangles of the grounded Growth,
+costed the same (dC the corridor's as a kappa-10 road's) and stopped at D, which no world
+changes; only the pick does. The faces no longer decouple, so each rescore is one factorization
+of the whole block on the plan's pattern (its nested-dissection order reused; no low-rank update
+yet).
+
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
     uv run python $E run <block> <plan>
-    uv run python $E check decouple|first|ends|spur|detour|offer <block> [fault]
+    uv run python $E check decouple|first|ends|spur|detour|offer|conduct <block> [fault]
     uv run python $E check horseshoe|names [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>>.<nodt|dt<lam>>
-|divides.p<tau>.f<face_m2>.e<ear_m>>.gl<h>Croad.n<nu>s<price>.M<pairs>.K<exact>.D<D> (a face under
-face_m2 not split, an ear's ends at least ear_m apart, a spur's end min_m to max_m from its start,
+|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>.M<pairs>.K<exact>
+.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting: World; a face under face_m2 not split,
+an ear's ends at least ear_m apart, a spur's end min_m to max_m from its start,
 <router> grid8|pulled|theta|eikonal|visibility (Router; visibility at b0 only, eikonal not at
 binf), <bld> a number or inf (the limit, lexicographic),
 `.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor attraction, its ears
@@ -149,6 +165,11 @@ rings: on a block with a hole (5810: its 132 m^2 one, a ring of its own), the ri
 binf: on a block (5618, 5810), Grid8 and Theta at binf (BINF_PLANS) build BINF_STEPS ears, not
   stopped short (the ears refused on the way reported). Fault no-cut (the cut test dropped)
   fails it (5618: Grid8 builds 1 ear, Theta 2: "no candidate ear splits a face").
+conduct: after CONDUCT_EARS ears of the conducting check plan (CHECK_CONDUCT, spurs allowed), the
+  state's judged P and each rescored ear's exact gain against a Growth of the metric's road on
+  the same model (growth.Growth.state and Model.solve: its own assembly and solve) before and
+  with the ear grown, within TOL_CONDUCT relative. Fault `grounded` (the ears rescored in the
+  screen's grounded world, Grounded's restricted solves) fails it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2703,10 +2724,119 @@ def _pix_of_lo(lo: F64, shape: tuple[int, int], xy: F64) -> I64:
     return np.asarray(ij[:, 0] * shape[1] + ij[:, 1])
 
 
+class World(Protocol):
+    """Where an ear's exact gain is taken and a state is judged (module docstring): the screen is
+    the grounded leak's first order in either (`contrast`, the Growth's own world, in which the
+    ears are built, costed and the budget read)."""
+
+    @property
+    def name(self) -> str: ...                    # its token in the plan's name
+
+    @property
+    def contrast(self) -> gr.GroundedLeak: ...
+
+    def check(self, g: gr.Growth) -> None:
+        """Refuse a Growth this world cannot judge."""
+        ...
+
+    def judge(self, e: EarWorld, on: B, *, P: float) -> float:
+        """The state's P in this world, `on` grown (P: its P in the screen's world, solved)."""
+        ...
+
+    def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
+                P: float) -> list[Scored]:
+        """The ears `split` (each with its faces once built), their exact gains filled in; P the
+        state's, `judge`'s."""
+        ...
+
+    def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
+        """The state's decoupling gap (its P less its faces' restricted sum, over P), nan where
+        the rescore does not use the restricted solves."""
+        ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class Grounded:
+    """The grounded leak's world throughout (`gl<h>Croad`): the state's P the screen's, an ear's
+    exact gain its face's restricted solve (the faces decouple)."""
+    contrast: gr.GroundedLeak
+
+    @property
+    def name(self) -> str:
+        return self.contrast.name
+
+    def check(self, g: gr.Growth) -> None:
+        if g.contrast != self.contrast:
+            raise ValueError(f"a Growth in {g.contrast}, the plan's world is {self.contrast}")
+
+    def judge(self, e: EarWorld, on: B, *, P: float) -> float:
+        return P
+
+    def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
+                P: float) -> list[Scored]:
+        before: dict[int, float] = {}
+        scored = []
+        for q, nf in split:
+            cells = e.face_cells(faces, q.face)
+            if q.face not in before:
+                before[q.face] = e.P_face(on, cells)
+            on2 = on.copy()
+            on2[q.tris] = True
+            scored.append(Scored(ear=q._replace(exact=before[q.face] - e.P_face(on2, cells)),
+                                 faces=nf))
+        return scored
+
+    def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
+        cells = np.zeros(e.g.m.c.n, dtype=bool)
+        cells[e.g.m.c.cell[faces.lab >= 0]] = True
+        return (P - e.P_face(on, cells)) / P
+
+
+@dataclass(frozen=True, kw_only=True)
+class Conducting:
+    """The scoring metric's world for the exact stage (`gl<h>k<kappa>`, owner 2026-11-26, BACKLOG
+    "Shock Reblock scored with the metric's own roads"): the grown roads conducting at kappa
+    (growth.Road, the metric's own road, its exits' Boost.road; `check` refuses another) and only
+    the street grounded. The grounded leak's first order still screens the candidates and picks the
+    `exact` few; those are rescored by the whole block's solve before and after (the faces no
+    longer decouple: a spur's tip sits at its resistance back to the street times its current, so
+    an ear carrying it on to the other side gains), each its own factorization on the plan's
+    pattern (the nested-dissection order reused). The state is judged in it (the rows' P and L_P);
+    the ears are built, costed (nu P0 dD + lambda dC: dC the corridor's as a kappa road's in both
+    worlds) and stopped at D as in Grounded."""
+    contrast: gr.GroundedLeak
+    road: gr.Road
+
+    @property
+    def name(self) -> str:
+        return f"gl{self.contrast.h:g}{self.road.name}"
+
+    def check(self, g: gr.Growth) -> None:
+        if g.contrast != self.contrast:
+            raise ValueError(f"a Growth in {g.contrast}, the plan's screen is {self.contrast}")
+        if self.road.kappa != g.m.exits.boost.road:
+            raise ValueError(f"{self.road}: the metric's road is kappa {g.m.exits.boost.road}")
+
+    def judge(self, e: EarWorld, on: B, *, P: float) -> float:
+        return e.P_whole(on, self.road)
+
+    def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
+                P: float) -> list[Scored]:
+        scored = []
+        for q, nf in split:
+            on2 = on.copy()
+            on2[q.tris] = True
+            scored.append(Scored(ear=q._replace(exact=P - e.P_whole(on2, self.road)), faces=nf))
+        return scored
+
+    def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
+        return float("nan")
+
+
 @dataclass(frozen=True, kw_only=True)
 class Plan:
     candidates: Candidates
-    contrast: gr.GroundedLeak
+    world: World
     cost: gr.Cost
     exact: int
     D: float
@@ -2722,7 +2852,7 @@ class Plan:
     @property
     def name(self) -> str:
         cap = "" if self.states is None else f".S{self.states}"
-        return (f"ears.{self.candidates.name}.{self.contrast.name}.{self.cost.name}"
+        return (f"ears.{self.candidates.name}.{self.world.name}.{self.cost.name}"
                 f".M{self.candidates.pairs}"
                 f".K{self.exact}.D{self.D:g}{cap}.v{REV}")
 
@@ -2733,14 +2863,16 @@ class Plan:
                          r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+))"
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
-                         r"\.gl(?P<h>[0-9.]+)Croad\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
+                         r"\.gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))"
+                         r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
                          r"\.M(?P<pairs>[0-9]+)\.K(?P<exact>[0-9]+)\.D(?P<D>[0-9]*\.?[0-9]+)"
                          r"(?:\.S(?P<S>[0-9]+))?", spec)
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>>.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>"
                              ".e<ear_m>>"
-                             ".gl<h>Croad.n<nu>s<price>.M<pairs>.K<exact>.D<D>[.S<states>]")
+                             ".<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>.M<pairs>.K<exact>.D<D>"
+                             "[.S<states>]")
         cands: Candidates
         if m["bld"] is not None:
             ends: Ends = (Loop() if m["ends"] == "loop" else
@@ -2753,7 +2885,10 @@ class Plan:
         else:
             cands = Divides(tau=float(m["tau"]), pairs=int(m["pairs"]), face_m2=float(m["df"]),
                             ear_m=float(m["de"]))
-        return Plan(candidates=cands, contrast=gr.GroundedLeak(h=float(m["h"])),
+        screen = gr.GroundedLeak(h=float(m["h"]))
+        world: World = (Grounded(contrast=screen) if m["kappa"] is None else
+                        Conducting(contrast=screen, road=gr.Road(kappa=float(m["kappa"]))))
+        return Plan(candidates=cands, world=world,
                     cost=gr.Cost(nu=float(m["nu"]), price=float(m["price"])),
                     exact=int(m["exact"]), D=float(m["D"]),
                     states=None if m["S"] is None else int(m["S"]))
@@ -2953,7 +3088,8 @@ def cuts(ar: Arcs, f: int, a: int, tg: I64, area: F64) -> Cut:
 
 
 class EarWorld:
-    """growth.Growth's grounded world, its faces and their restricted solves."""
+    """growth.Growth's grounded world, its faces and their restricted solves (and the whole
+    block's in another contrast: Conducting)."""
 
     def __init__(self, g: gr.Growth) -> None:
         self.g = g
@@ -3070,10 +3206,11 @@ class EarWorld:
         first = np.where(inside.any(axis=1), np.argmax(inside, axis=1), 0)
         return np.asarray(cand[np.arange(len(P)), first], dtype=np.int64)
 
-    def values(self, on: B) -> tuple[Any, Any, F64]:
-        """(the system, its reach, its operator's values) with `on` grown, unfactored."""
+    def values(self, on: B, contrast: gr.Contrast) -> tuple[Any, Any, F64]:
+        """(the system, its reach, its operator's values) with `on` grown in `contrast`,
+        unfactored."""
         g, m = self.g, self.g.m
-        kt, b, leak = g.contrast.world(g, on)
+        kt, b, leak = contrast.world(g, on)
         sys = (m.sys if leak is None else
                m.sys.with_graph(m.sys.graph.with_leak(g.leak0 + leak, live0=m.leak_site.live)))
         fm = m.exits.edge.mesh(gx.boosted(m.fx.fm, b))
@@ -3084,10 +3221,18 @@ class EarWorld:
     def P_face(self, on: B, cells: B) -> float:
         """P of the cells `cells` alone, every other cell held at 0 (the plan's factorization
         restricted to them)."""
-        sys, r, data = self.values(on)
+        sys, r, data = self.values(on, self.g.contrast)
         keep = r.unknown & cells
         rhs = np.asarray(sys.Pc @ self.g.m.pop) * keep
         x = sys.planned.factor(data, keep).solve(rhs)
+        return float(rhs @ x)
+
+    def P_whole(self, on: B, contrast: gr.Contrast) -> float:
+        """The whole block's P with `on` grown in `contrast` (one factorization on the plan's
+        pattern)."""
+        sys, r, data = self.values(on, contrast)
+        rhs = np.asarray(sys.Pc @ self.g.m.pop) * r.unknown
+        x = sys.planned.factor(data, r.unknown).solve(rhs)
         return float(rhs @ x)
 
     def face_cells(self, faces: Face, f: int) -> B:
@@ -3122,13 +3267,14 @@ def scale_of(scored: list[Scored], *, scale: float) -> float:
     return sum(s.ear.first for s in scored) / ex if ex > 0 else scale
 
 
-def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, scale: float,
-          log: Any) -> Offered:
-    """The state's step (g.step the grown roads, (st, u) its solve, `faces` its faces): the
-    candidates, and the `exact` splitting ones rescored; build picks the best `ratio`, a search
-    (atlas/lookahead) may look further. Leaves g.step as it found it."""
+def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, P: float,
+          scale: float, log: Any) -> Offered:
+    """The state's step (g.step the grown roads, (st, u) its solve in the screen's world, P its P
+    in the plan's (World.judge), `faces` its faces): the candidates, and the `exact` splitting
+    ones rescored in the plan's world; build picks the best `ratio`, a search (atlas/lookahead)
+    may look further. Leaves g.step as it found it."""
     g = e.g
-    gain = plan.contrast.gains(g, st, u)
+    gain = plan.world.contrast.gains(g, st, u)
     e.set_u(u)
     cands = plan.candidates.ears(e, faces, gain, cost=plan.cost, scale=scale)
     cands.sort(key=lambda q: -(q.first + scale * q.credit) / q.cost)
@@ -3147,16 +3293,11 @@ def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, scale:
             split.append((q, nf))
         else:
             log(f"  refused an ear in face {q.face}: it splits nothing")
-    before: dict[int, float] = {}
-    scored = []
-    for q, nf in split:
-        cells = e.face_cells(faces, q.face)
-        if q.face not in before:
-            before[q.face] = e.P_face(on, cells)
-        on2 = on.copy()
-        on2[q.tris] = True
-        scored.append(Scored(ear=q._replace(exact=before[q.face] - e.P_face(on2, cells)),
-                             faces=nf))
+    t0 = time.time()
+    scored = plan.world.rescore(e, faces, on, split, P=P)
+    if scored:
+        each = (time.time() - t0) / len(scored)
+        log(f"  rescored {len(scored)} in {plan.world.name}: {each:.2f}s each")
     return Offered(cands=cands, scored=scored)
 
 
@@ -3164,6 +3305,7 @@ def build(e: EarWorld, plan: Plan, *, out: Path, log: Any, steps: int | None = N
     """Ears greedily until D reaches plan.D or plan.states ears are built (or `steps` ears: the
     checks' short runs)."""
     g = e.g
+    plan.world.check(g)
     out.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, float]] = []
     picks: list[dict[str, float]] = []
@@ -3177,14 +3319,14 @@ def build(e: EarWorld, plan: Plan, *, out: Path, log: Any, steps: int | None = N
     scale = 0.0
     step = 0
     while True:
-        st = g.state(g.step >= 0)
-        u, P = g.solve(st)
+        on = g.step >= 0
+        st = g.state(on)
+        u, Ps = g.solve(st)
+        P = plan.world.judge(e, on, P=Ps)
         D = g.D()
         dec = np.nan
         if step and step % DEC_EVERY == 0:
-            cells = np.zeros(g.m.c.n, dtype=bool)
-            cells[g.m.c.cell[faces.lab >= 0]] = True
-            dec = (P - e.P_face(g.step >= 0, cells)) / P
+            dec = plan.world.decoupling(e, faces, on, P=Ps)
         rows.append(dict(step=step, P=P, L_P=1.0 - P / g.P0, D=D, C=g.C(), decouple=dec,
                          area=float(g.area[g.step >= 0].sum()),
                          faces_patches=faces.n, faces=faces.n,
@@ -3200,7 +3342,7 @@ def build(e: EarWorld, plan: Plan, *, out: Path, log: Any, steps: int | None = N
         if (D >= plan.D or (plan.states is not None and step >= plan.states)
                 or (steps is not None and step >= steps)):
             break
-        off = offer(e, plan, faces, st, u, scale=scale, log=log)
+        off = offer(e, plan, faces, st, u, P=P, scale=scale, log=log)
         if not off.cands:
             log("no ear left: stopped short of the budget")
             break
@@ -3230,7 +3372,7 @@ def world_of(bid: str, h: float) -> EarWorld:
 
 def run(bid: str, plan: Plan) -> None:
     t0 = time.time()
-    e = world_of(bid, plan.contrast.h)
+    e = world_of(bid, plan.world.contrast.h)
     print(f"{bid} {plan.name}: {e.g.nt} triangles, raster {e.ra.shape} ({time.time() - t0:.0f}s)",
           flush=True)
     build(e, plan, out=gr.OUT / bid / plan.name, log=lambda s: print(s, flush=True))
@@ -3243,6 +3385,9 @@ CHECK_PLAN = "ears.paths.grid8.b20.f2000.e30.loop.nodt.gl0.25Croad.n2s0.1.M8.K2.
 CHECK_SPUR = "ears.paths.grid8.b20.f2000.e30.spur10-80.nodt.gl0.25Croad.n2s0.1.M16.K2.D1"
 CHECK_DIVIDES = "ears.divides.p0.1.f2000.e30.gl0.25Croad.n2s0.1.M16.K4.D1"
 CHECK_DETOUR = "ears.paths.grid8.b20.f2000.e30.loop.dt1.gl0.25Croad.n2s0.1.M8.K2.D1"
+CHECK_CONDUCT = "ears.paths.grid8.b20.f2000.e30.spur10-80.nodt.gl0.25k10.n2s0.1.M16.K4.D1"
+CONDUCT_EARS = 2       # conduct: ears built (Conducting) before the rescored ones are judged
+TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
 
 
 def _horseshoe(arm_m: float, gap_m: float, *, crow: bool) -> tuple[float, float]:
@@ -3800,14 +3945,15 @@ def router_check(test: str, fault: str | None) -> None:
 
 def names(fault: str | None) -> None:
     """Every check plan's name round-trips, every router's too (each check paths plan with its
-    router swapped in), and each paths name with its attraction token or its router token dropped
-    is refused (the tokens are required: a name that omits one means nothing; the router's is how
+    router swapped in), each name with its world's kind dropped (`gl<h>` alone: World) is
+    refused, and each paths name with its attraction token or its router token dropped is
+    refused (the tokens are required: a name that omits one means nothing; the router's is how
     a pre-2026-11-19 name, which had none, is refused). Fault `keep` (the tokens kept) fails
     it."""
     if fault not in (None, "keep"):
         raise SystemExit("names' fault: keep")
     ok = True
-    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES]
+    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -3816,6 +3962,15 @@ def names(fault: str | None) -> None:
         back = p.name == f"{spec}.v{REV}"
         ok &= back
         print(f"  {spec}: {'round-trips' if back else f'named {p.name}'}")
+        world = f".{p.world.name}."               # its kind dropped: gl<h> names no world
+        bare = spec if fault == "keep" else spec.replace(world, f".gl{p.world.contrast.h:g}.", 1)
+        try:
+            Plan.of(bare)
+            refused = False
+        except SystemExit:
+            refused = True
+        ok &= refused
+        print(f"    {bare}: {'refused' if refused else 'PARSES'}")
         if isinstance(p.candidates, Paths):
             for tok in (f".{p.candidates.attract.name}.", f".{p.candidates.router.name}."):
                 bare = spec if fault == "keep" else spec.replace(tok, ".", 1)
@@ -4002,7 +4157,7 @@ def rings_check(bid: str, fault: str | None) -> None:
         return
     plan = Plan.of(RINGS_PLAN)
     assert isinstance(plan.candidates, Paths)
-    e = world_of(bid, plan.contrast.h)
+    e = world_of(bid, plan.world.contrast.h)
     ring = e.arcs(e.faces()).ring
     n0 = len(np.unique(ring[ring >= 0]))
     rec = _Offers(inner=plan.candidates, offers=[])
@@ -4034,7 +4189,7 @@ def binf_check(bid: str, fault: str | None) -> None:
     for spec in BINF_PLANS:
         plan = Plan.of(spec)
         assert isinstance(plan.candidates, Paths)
-        e = world_of(bid, plan.contrast.h)
+        e = world_of(bid, plan.world.contrast.h)
         out = gr.OUT / bid / f"check.{plan.name}"
         lines: list[str] = []
         build(e, plan, out=out, log=lambda s, lines=lines: (lines.append(s), print(s, flush=True)),
@@ -4230,7 +4385,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         if fault not in (None, "both-ends"):
             raise SystemExit("spur's fault: both-ends")
         plan = Plan.of(CHECK_SPUR)
-        e = _short(bid, plan.contrast.h, 0, spec=CHECK_SPUR)
+        e = _short(bid, plan.world.contrast.h, 0, spec=CHECK_SPUR)
         g = e.g
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)
@@ -4264,7 +4419,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         plan = Plan.of(CHECK_DETOUR)
         pa = plan.candidates
         assert isinstance(pa, Paths)
-        e = _short(bid, plan.contrast.h, DETOUR_EARS, spec=CHECK_PLAN)
+        e = _short(bid, plan.world.contrast.h, DETOUR_EARS, spec=CHECK_PLAN)
         g, ra = e.g, e.ra
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)
@@ -4306,13 +4461,44 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         ok = top > 0 and worst <= TOL_DETOUR
         print(f"detour {bid} {fault or 'none'}: {len(rd.pts)} road points, worst |S - all pairs| "
               f"{worst:.2e} of the largest S (tol {TOL_DETOUR:g}) -> {'PASS' if ok else 'FAIL'}")
+    elif verb == "conduct":
+        if fault not in (None, "grounded"):
+            raise SystemExit("conduct's fault: grounded")
+        plan = Plan.of(CHECK_CONDUCT)
+        assert isinstance(plan.world, Conducting)
+        road = plan.world.road
+        e = _short(bid, plan.world.contrast.h, CONDUCT_EARS, spec=CHECK_CONDUCT)
+        g = e.g
+        on = g.step >= 0
+        st = g.state(on)
+        u, Ps = g.solve(st)
+        P = plan.world.judge(e, on, P=Ps)
+        if fault == "grounded":                    # rescored in the screen's grounded world
+            plan = replace(plan, world=Grounded(contrast=plan.world.contrast))
+        off = offer(e, plan, e.faces(), st, u, P=P, scale=0.0, log=lambda s: print(s, flush=True))
+        # the direct solves: a Growth of the metric's road on the same model, its own state
+        # assembly and solve (growth.Growth.state, Model.solve)
+        gk = gr.Growth(g.m, contrast=road)
+        P0 = gk.P_of(g.grown())
+        worst = abs(P - P0) / P0
+        print(f"  the state: judged P {P:.9e}, direct {P0:.9e} (screen's {Ps:.6e})")
+        for s_ in off.scored:
+            q = s_.ear
+            drop = P0 - gk.P_of(np.union1d(g.grown(), q.tris))
+            rel = abs(q.exact - drop) / abs(drop)
+            worst = max(worst, rel)
+            print(f"  {'spur' if q.spur else 'loop'} of {len(q.tris)} triangles: exact "
+                  f"{q.exact:.6e}, direct drop {drop:.6e}, rel {rel:.2e}")
+        ok = len(off.scored) > 0 and worst <= TOL_CONDUCT
+        print(f"conduct {bid} {fault or 'none'}: {len(off.scored)} ears, worst rel {worst:.2e} "
+              f"(tol {TOL_CONDUCT:g}) -> {'PASS' if ok else 'FAIL'}")
     elif verb == "offer":
         if fault not in (None, "persistence"):
             raise SystemExit("offer's fault: persistence")
         plan = Plan.of(CHECK_DIVIDES)
         dv = plan.candidates
         assert isinstance(dv, Divides)
-        e = _short(bid, plan.contrast.h, OFFER_EARS, spec=CHECK_DIVIDES)
+        e = _short(bid, plan.world.contrast.h, OFFER_EARS, spec=CHECK_DIVIDES)
         g = e.g
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)

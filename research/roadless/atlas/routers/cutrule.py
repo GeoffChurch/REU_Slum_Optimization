@@ -177,7 +177,7 @@ def run(world: str, spec: str) -> None:
     aud = Audit(inner=plan.candidates, rows=[])
     b = w.block()
     metric = ears.metrics.metric_of(ears.metrics.RUNTIME, device="cpu")
-    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.contrast))
+    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.world.contrast))
     out = HERE / "rows" / "cutrule_build" / w.name.replace(":", "_") / plan.name
     ears.build(e, replace(plan, candidates=aud), out=out, log=lambda s: print(s, flush=True))
     ROWS.mkdir(parents=True, exist_ok=True)

@@ -96,15 +96,18 @@ class Space:
     def node(self, ids: tuple[int, ...], *, scale: float) -> Node:
         self.set(ids)
         g = self.e.g
-        st = g.state(g.step >= 0)
-        u, P = g.solve(st)
+        on = g.step >= 0
+        st = g.state(on)
+        u, Ps = g.solve(st)
+        P = self.plan.world.judge(self.e, on, P=Ps)
         return Node(ears=ids, faces=self.e.faces(), scale=scale, P=P, D=g.D(), C=g.C(), st=st,
                     u=u, off=None)
 
     def offered(self, n: Node) -> ears.Offered:
         if n.off is None:
             self.set(n.ears)
-            n.off = ears.offer(self.e, self.plan, n.faces, n.st, n.u, scale=n.scale, log=self.log)
+            n.off = ears.offer(self.e, self.plan, n.faces, n.st, n.u, P=n.P, scale=n.scale,
+                               log=self.log)
             n.st, n.u = None, None
         return n.off
 
@@ -118,7 +121,8 @@ class Space:
         """(P, D) of the state `ids`, its solve not kept."""
         self.set(ids)
         g = self.e.g
-        return g.solve(g.state(g.step >= 0))[1], g.D()
+        on = g.step >= 0
+        return self.plan.world.judge(self.e, on, P=g.solve(g.state(on))[1]), g.D()
 
     def D_of(self, ids: tuple[int, ...]) -> float:
         self.set(ids)
@@ -313,7 +317,7 @@ def replay(b: Any, plan: ears.Plan, table: list[ears.Ear], ids: tuple[int, ...],
     rec = cx.Recording(Replay(plan.candidates, table, ids))
     rp = replace(plan, candidates=rec, D=1e9)
     metric = ears.metrics.metric_of(ears.metrics.RUNTIME, device="cpu")
-    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.contrast))
+    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.world.contrast))
     ears.build(e, rp, out=out, log=lambda s: None)
     n = len(pd.read_parquet(out / "picks.parquet"))
     if n != len(ids):
@@ -344,7 +348,7 @@ def run(bid: str, search: Search, plan: ears.Plan) -> None:
     t0 = time.time()
     b = cx.RealBlock(bid=bid).block()
     metric = ears.metrics.metric_of(ears.metrics.RUNTIME, device="cpu")
-    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.contrast))
+    e = ears.EarWorld(gr.growth_of(b, metric, contrast=plan.world.contrast))
     out = ROWS / bid / f"{search.name}.{plan.name}"
     out.mkdir(parents=True, exist_ok=True)
     print(f"{bid} {search.name} {plan.name}: {e.g.nt} triangles, raster {e.ra.shape} "
@@ -370,11 +374,11 @@ def check_greedy(bid: str, plan: ears.Plan, fault: str | None) -> None:
     Fault `second` (greedy taking each step's second-best rescored ear) fails it."""
     if fault not in (None, "second"):
         raise SystemExit("greedy's fault: second")
-    e = ears.world_of(bid, plan.contrast.h)
+    e = ears.world_of(bid, plan.world.contrast.h)
     out = ROWS / "check" / bid / plan.name
     ears.build(e, plan, out=out, log=lambda s: None, steps=CHECK_STEPS)
     built = pd.read_parquet(out / "picks.parquet")
-    e2 = ears.world_of(bid, plan.contrast.h)
+    e2 = ears.world_of(bid, plan.world.contrast.h)
     sp = Space(e2, plan, log=lambda s: None)
     n = sp.node((), scale=0.0)
     ok = True

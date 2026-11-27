@@ -31,13 +31,13 @@ def main(bids: list[str]) -> None:
         e = ears.world_of(bid, 0.25)
         g = e.g
         st = g.state(g.step >= 0)
-        u, _ = g.solve(st)
+        u, P = g.solve(st)
         faces = e.faces()
         rows = []
         for b in BLDS:
             for r in (x.name for x in ears.routers_at(b)):
                 plan = ears.Plan.of(PLAN.format(r=r, b=b))
-                gain = plan.contrast.gains(g, st, u)
+                gain = plan.world.contrast.gains(g, st, u)
                 e.set_u(u)
                 plan.candidates.ears(e, faces, gain, cost=plan.cost, scale=0.0)
                 ts = []
@@ -46,7 +46,7 @@ def main(bids: list[str]) -> None:
                     plan.candidates.ears(e, faces, gain, cost=plan.cost, scale=0.0)
                     ts.append(time.perf_counter() - t0)
                 t0 = time.perf_counter()
-                ears.offer(e, plan, faces, st, u, scale=0.0, log=lambda s: None)
+                ears.offer(e, plan, faces, st, u, P=P, scale=0.0, log=lambda s: None)
                 step = time.perf_counter() - t0
                 rows.append(dict(block=bid, b=b, router=r, raster=e.ra.shape[0] * e.ra.shape[1],
                                  paths_s=min(ts), step_s=step))
