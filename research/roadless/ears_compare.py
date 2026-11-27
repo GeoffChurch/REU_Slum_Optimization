@@ -5,7 +5,9 @@ tri_step), faces, the ears and spurs built, their length, the share of it in dea
 whose corridor, ungrown at that state, leaves the face count as it is: it bounds one face only;
 a spur an ear later closed, or one that ended near another road, bounds two and is on a loop),
 and the worst-off home (the largest home escape time, and its population-weighted 95th
-percentile); at the run's end, its wall time.
+percentile); at the run's end, its wall time. L_P_at and L_P are the run's own world's (its
+rows': ears.World.judge, Conducting's for a `gl<h>k<kappa>` run), L_P_check and the escape times
+the grounded world's; a run is labelled by its ends, attraction and world.
 
     uv run python research/roadless/ears_compare.py <block> <D,D,...> <run> [<run> ...]
 """
@@ -22,10 +24,11 @@ import growth as gr  # noqa: E402
 
 
 def label(run: str) -> str:
-    c = ears.Plan.of(run.rsplit(".v", 1)[0]).candidates
+    p = ears.Plan.of(run.rsplit(".v", 1)[0])
+    c = p.candidates
     if isinstance(c, ears.Paths):
-        return f"{c.ends.name}.{c.attract.name}"
-    return c.name
+        return f"{c.ends.name}.{c.attract.name}.{p.world.name}"
+    return f"{c.name}.{p.world.name}"
 
 
 def main(bid: str, targets: list[float], runs: list[str]) -> None:
