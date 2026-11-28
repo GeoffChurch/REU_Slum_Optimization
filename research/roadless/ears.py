@@ -51,17 +51,20 @@ with the most first-order gain per metre costed (rev 2; rev 1's most persistent 
 large faces: Divides); the brief's
 `ridge` is `divides` at its strictest. Each step: every candidate's first-order gain per cost; in
 that order each must split its face (its faces of FACE_M2 and more rise by at least one), an ear
-that does not refused and logged (the no-dead-end invariant; check `ends`), until `exact` split;
-those rescored by the restricted solve, the best exact gain per cost built (greedy, one ear a
-step). Every DEC_EVERY ears the decoupling gap (the global P less the faces' sum, over P) goes into
-the state's row.
+that does not refused and logged (the no-dead-end invariant; check `ends`), until the plan's
+Screen is full (`K<exact>` Top: the first `exact`; `K<s>s<l>l` Kinds: the first s spurs and l
+loops); those rescored by the restricted solve, the best exact gain per cost built (greedy, one
+ear a step). Every DEC_EVERY ears the decoupling gap (the global P less the faces' sum, over P)
+goes into the state's row.
 
 Where a path may end is a Strategy of `paths` (Ends): `loop` (Loop), the above; `spur<min>-<max>`
 (Spur, owner 2026-11-03: Idea A, spurs in Shock Reblock), dead ends allowed, so spurs and loops
 compete at one budget: a path may also end on the face's open ground (no building, no sink)
 between min and max m from its source in a straight line, a spur (Ear.spur), its corridor joined
 to the network at its start only and built without splitting its face. A spur lies in one face
-and leaves its cells as they were, so its exact gain is the same restricted solve. `divides` cuts
+and leaves its cells as they were, so its exact gain is the same restricted solve.
+`spur<min>-<max>+loop` (SpurAndLoop, owner 2026-11-28) offers Spur's pool and Loop's side by side,
+each source its best target in each, the `pairs` best sources of each costed. `divides` cuts
 run sink to sink by construction: their ears are loops, and their names carry no ends.
 
 A term added to the escape objective of `paths` is a Strategy (Attract, owner 2026-11-03: Idea C,
@@ -91,14 +94,15 @@ yet).
 
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
     uv run python $E run <block> <plan>
-    uv run python $E check decouple|first|ends|spur|detour|offer|conduct <block> [fault]
+    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds <block> [fault]
     uv run python $E check horseshoe|names [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
-plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>>.<nodt|dt<lam>>
-|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>.M<pairs>.K<exact>
-.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting: World; a face under face_m2 not split,
+plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
+.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>
+.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting:
+World; `K<exact>` Top, `K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split,
 an ear's ends at least ear_m apart, a spur's end min_m to max_m from its start,
 <router> grid8|pulled|theta|eikonal|visibility (Router; visibility at b0 only, eikonal not at
 binf), <bld> a number or inf (the limit, lexicographic),
@@ -170,6 +174,10 @@ conduct: after CONDUCT_EARS ears of the conducting check plan (CHECK_CONDUCT, sp
   the same model (growth.Growth.state and Model.solve: its own assembly and solve) before and
   with the ear grown, within TOL_CONDUCT relative. Fault `grounded` (the ears rescored in the
   screen's grounded world, Grounded's restricted solves) fails it.
+kinds: the kinds check plan (CHECK_KINDS: spur10-80+loop, K2s2l, conducting) builds CONDUCT_EARS
+  ears, and at each of its states and the last the exact stage holds at least one loop (that
+  splits its face) and one spur. Fault `spurs-only` (the plan's ends Spur alone: few loops are
+  costed) fails it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2029,11 +2037,13 @@ class Candidates(Protocol):
 
 
 class Ends(Protocol):
-    """Where a path may end (Paths): per pixel of the source's face whether it is a target."""
+    """Where a path may end (Paths): its pools, per pool per pixel of the source's face whether it
+    is a target. Each source offers its best target in each pool, and Paths keeps the `pairs`
+    best sources of each pool."""
     @property
     def name(self) -> str: ...
 
-    def targets(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> B: ...
+    def pools(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> tuple[B, ...]: ...
 
     def goal(self, sink: B, ground: B) -> B:
         """Per pixel whether some source's path may end there (`targets` at some distance: the
@@ -2050,8 +2060,8 @@ class Loop:
     def name(self) -> str:
         return "loop"
 
-    def targets(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> B:
-        return np.asarray(sink & (dist >= ear_m))
+    def pools(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> tuple[B, ...]:
+        return (np.asarray(sink & (dist >= ear_m)),)
 
     def goal(self, sink: B, ground: B) -> B:
         return sink
@@ -2077,12 +2087,35 @@ class Spur:
     def name(self) -> str:
         return f"spur{self.min_m:g}-{self.max_m:g}"
 
-    def targets(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> B:
-        return np.asarray((sink & (dist >= ear_m))
-                          | (ground & (dist >= self.min_m) & (dist <= self.max_m)))
+    def pools(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> tuple[B, ...]:
+        return (np.asarray((sink & (dist >= ear_m))
+                           | (ground & (dist >= self.min_m) & (dist <= self.max_m))),)
 
     def goal(self, sink: B, ground: B) -> B:
         return np.asarray(sink | ground)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpurAndLoop:
+    """Spur's pool and Loop's side by side (`spur<min>-<max>+loop`, owner 2026-11-28: BACKLOG
+    "Shock Reblock scored with the metric's own roads", step 2): each source offers its best
+    target among Spur's (a spur, or a loop where a sink beats every spur) and its best among
+    Loop's, so loops reach the costed candidates even where a spur is every source's best (with
+    Spur alone, the conducting rescore on 41785 saw no loop: NOTES). One search serves both (the
+    goal Spur's, a superset of Loop's); an ear in both pools is costed once. A screen that keeps
+    places for each kind (Kinds) passes them on to the exact stage."""
+    spur: Spur
+
+    @property
+    def name(self) -> str:
+        return f"{self.spur.name}+loop"
+
+    def pools(self, sink: B, ground: B, dist: F64, *, ear_m: float) -> tuple[B, ...]:
+        return (self.spur.pools(sink, ground, dist, ear_m=ear_m)
+                + Loop().pools(sink, ground, dist, ear_m=ear_m))
+
+    def goal(self, sink: B, ground: B) -> B:
+        return self.spur.goal(sink, ground)
 
 
 # ---------------------------------------------------------------- detour saving (Idea C)
@@ -2354,9 +2387,10 @@ class Paths:
         ter, src, pf, bnd, ground, arcs = self.routing(e, faces, gain)
         ring = arcs.ring
         fld = self.attract.field(e, P0=g.P0)
-        # the best `pairs` sources so far, best first (a stable sort truncated: the same as
-        # every source's sorted and cut once, ties in insertion order), each with its reach
-        best: list[tuple[tuple[int, float], int, int, Reach]] = []
+        # per pool (Ends.pools) the best `pairs` sources so far, best first (a stable sort
+        # truncated: the same as every source's sorted and cut once, ties in insertion order),
+        # each with its reach
+        pools: dict[int, list[tuple[tuple[int, float], int, int, Reach]]] = {}
         lex = ter.lex()
         for reach in self.router.reaches(ter, src):
             a = reach.src
@@ -2365,26 +2399,31 @@ class Paths:
             acc = reach.gain
             crow = np.hypot(*(ra.xy - ra.xy[a]).T)     # straight-line, from the source
             own = bnd & (ring == ring[a])              # a loop ends on its source's ring
-            tg = np.flatnonzero(self.ends.targets(own, ground, crow, ear_m=self.ear_m)
-                                & fin & (pf == pf[a]))
-            ln = reach.length()[tg]
-            X, Y = cuts(arcs, int(pf[a]), int(a), tg, reach.area[tg]).net(reach.cor[tg])
-            big = np.minimum(X, Y) >= gr.FACE_M2
-            keep = ~bnd[tg] | big                      # a loop must split its face; a spur not
-            tg, ln = tg[keep], ln[keep]
-            if not len(tg):
-                continue
-            cr = fld.credits(int(a), tg, reach)
-            tier, r = rank(acc[tg] + scale * cr, d[tg], ln if lex else None)
-            k = int(np.lexsort((-r, -tier))[0])
-            t = int(tg[k])
-            best.append(((int(tier[k]), float(r[k])), int(a), t, reach))
-            if len(best) > 2 * self.pairs:
-                best.sort(key=lambda q: (-q[0][0], -q[0][1]))
-                del best[self.pairs:]
-        best.sort(key=lambda q: (-q[0][0], -q[0][1]))
+            for i, mask in enumerate(self.ends.pools(own, ground, crow, ear_m=self.ear_m)):
+                best = pools.setdefault(i, [])
+                tg = np.flatnonzero(mask & fin & (pf == pf[a]))
+                ln = reach.length()[tg]
+                X, Y = cuts(arcs, int(pf[a]), int(a), tg, reach.area[tg]).net(reach.cor[tg])
+                big = np.minimum(X, Y) >= gr.FACE_M2
+                keep = ~bnd[tg] | big                  # a loop must split its face; a spur not
+                tg, ln = tg[keep], ln[keep]
+                if not len(tg):
+                    continue
+                cr = fld.credits(int(a), tg, reach)
+                tier, r = rank(acc[tg] + scale * cr, d[tg], ln if lex else None)
+                k = int(np.lexsort((-r, -tier))[0])
+                t = int(tg[k])
+                best.append(((int(tier[k]), float(r[k])), int(a), t, reach))
+                if len(best) > 2 * self.pairs:
+                    best.sort(key=lambda q: (-q[0][0], -q[0][1]))
+                    del best[self.pairs:]
+        chosen: list[tuple[int, int, Reach]] = []
+        for i in sorted(pools):
+            best = sorted(pools[i], key=lambda q: (-q[0][0], -q[0][1]))
+            chosen += [(a, t, reach) for _, a, t, reach in best[:self.pairs]
+                       if all((a, t) != (a2, t2) for a2, t2, _ in chosen)]
         out = []
-        for _, a, t, reach in best[:self.pairs]:
+        for a, t, reach in chosen:
             rt = reach.route(t)
             spur = not bool(bnd[t])
             tris = e.corridor(rt.line, spur=spur)
@@ -2833,19 +2872,80 @@ class Conducting:
         return float("nan")
 
 
+class Screen(Protocol):
+    """Which costed candidates reach the exact stage (offer): taken in order, best first order
+    per cost first, each a spur or an ear that splits its face (a loop that splits nothing is
+    refused), while the screen has a place for its kind."""
+
+    @property
+    def name(self) -> str: ...                    # its token in the plan's name
+
+    def admits(self, q: Ear, taken: list[Ear]) -> bool:
+        """Whether `q` has a place, `taken` already through."""
+        ...
+
+    def full(self, taken: list[Ear]) -> bool: ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class Top:
+    """The best `n` (`K<n>`, every run before Kinds), of either kind."""
+    n: int
+
+    def __post_init__(self) -> None:
+        if self.n < 1:
+            raise ValueError(f"{self}: an ear is built on its exact gain: at least one")
+
+    @property
+    def name(self) -> str:
+        return f"K{self.n}"
+
+    def admits(self, q: Ear, taken: list[Ear]) -> bool:
+        return True
+
+    def full(self, taken: list[Ear]) -> bool:
+        return len(taken) == self.n
+
+
+@dataclass(frozen=True, kw_only=True)
+class Kinds:
+    """The best `spurs` spurs and the best `loops` loops (`K<spurs>s<loops>l`, owner 2026-11-28):
+    places kept for each kind, so the exact stage judges loops even where the grounded first
+    order puts every spur first (it does on 41785: NOTES, "Shock Reblock rescored with the
+    metric's own roads"). With Spur's single pool few loops are costed; SpurAndLoop offers
+    them."""
+    spurs: int
+    loops: int
+
+    def __post_init__(self) -> None:
+        if not (self.spurs >= 1 and self.loops >= 1):
+            raise ValueError(f"{self}: a place for each kind (else Top)")
+
+    @property
+    def name(self) -> str:
+        return f"K{self.spurs}s{self.loops}l"
+
+    def admits(self, q: Ear, taken: list[Ear]) -> bool:
+        return sum(t.spur == q.spur for t in taken) < (self.spurs if q.spur else self.loops)
+
+    def full(self, taken: list[Ear]) -> bool:
+        n = sum(t.spur for t in taken)
+        return n == self.spurs and len(taken) - n == self.loops
+
+
 @dataclass(frozen=True, kw_only=True)
 class Plan:
     candidates: Candidates
     world: World
     cost: gr.Cost
-    exact: int
+    screen: Screen
     D: float
     states: int | None    # a cap on the ears built (`.S<n>`: binf, whose ears on 5810 displace
                           # nothing for dozens of states), None (no token): D's budget alone
 
     def __post_init__(self) -> None:
-        if not (self.exact >= 1 and self.D > 0):
-            raise ValueError(f"{self}: exact >= 1 (an ear is built on its exact gain), a budget")
+        if not self.D > 0:
+            raise ValueError(f"{self}: a budget")
         if self.states is not None and self.states < 1:
             raise ValueError(f"{self}: a cap of at least one ear")
 
@@ -2854,29 +2954,34 @@ class Plan:
         cap = "" if self.states is None else f".S{self.states}"
         return (f"ears.{self.candidates.name}.{self.world.name}.{self.cost.name}"
                 f".M{self.candidates.pairs}"
-                f".K{self.exact}.D{self.D:g}{cap}.v{REV}")
+                f".{self.screen.name}.D{self.D:g}{cap}.v{REV}")
 
     @staticmethod
     def of(spec: str) -> Plan:
         m = re.fullmatch(r"ears\.(?:paths\.(?P<router>[a-z0-9]+)\.b(?P<bld>[0-9.]+|inf)"
                          r"\.f(?P<pf>[0-9.]+)\.e(?P<pe>[0-9.]+)"
-                         r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+))"
+                         r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+)(?P<both>\+loop)?)"
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
                          r"\.gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
-                         r"\.M(?P<pairs>[0-9]+)\.K(?P<exact>[0-9]+)\.D(?P<D>[0-9]*\.?[0-9]+)"
+                         r"\.M(?P<pairs>[0-9]+)"
+                         r"\.K(?:(?P<exact>[0-9]+)|(?P<ks>[0-9]+)s(?P<kl>[0-9]+)l)"
+                         r"\.D(?P<D>[0-9]*\.?[0-9]+)"
                          r"(?:\.S(?P<S>[0-9]+))?", spec)
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
-                             ".<loop|spur<min_m>-<max_m>>.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>"
-                             ".e<ear_m>>"
-                             ".<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>.M<pairs>.K<exact>.D<D>"
-                             "[.S<states>]")
+                             ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
+                             ".f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>"
+                             ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
         cands: Candidates
         if m["bld"] is not None:
-            ends: Ends = (Loop() if m["ends"] == "loop" else
-                          Spur(min_m=float(m["lo"]), max_m=float(m["hi"])))
+            ends: Ends
+            if m["ends"] == "loop":
+                ends = Loop()
+            else:
+                spur = Spur(min_m=float(m["lo"]), max_m=float(m["hi"]))
+                ends = spur if m["both"] is None else SpurAndLoop(spur=spur)
             att: Attract = NoDetour() if m["lam"] is None else Detour(lam=float(m["lam"]))
             bld = float(m["bld"])
             cands = Paths(router=router_of(m["router"], bld=bld), bld=bld,
@@ -2890,7 +2995,9 @@ class Plan:
                         Conducting(contrast=screen, road=gr.Road(kappa=float(m["kappa"]))))
         return Plan(candidates=cands, world=world,
                     cost=gr.Cost(nu=float(m["nu"]), price=float(m["price"])),
-                    exact=int(m["exact"]), D=float(m["D"]),
+                    screen=(Top(n=int(m["exact"])) if m["exact"] is not None else
+                            Kinds(spurs=int(m["ks"]), loops=int(m["kl"]))),
+                    D=float(m["D"]),
                     states=None if m["S"] is None else int(m["S"]))
 
 
@@ -3270,9 +3377,9 @@ def scale_of(scored: list[Scored], *, scale: float) -> float:
 def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, P: float,
           scale: float, log: Any) -> Offered:
     """The state's step (g.step the grown roads, (st, u) its solve in the screen's world, P its P
-    in the plan's (World.judge), `faces` its faces): the candidates, and the `exact` splitting
-    ones rescored in the plan's world; build picks the best `ratio`, a search (atlas/lookahead)
-    may look further. Leaves g.step as it found it."""
+    in the plan's (World.judge), `faces` its faces): the candidates, and those the plan's Screen
+    passes (spurs, and ears that split their face) rescored in the plan's world; build picks the
+    best `ratio`, a search (atlas/lookahead) may look further. Leaves g.step as it found it."""
     g = e.g
     gain = plan.world.contrast.gains(g, st, u)
     e.set_u(u)
@@ -3281,11 +3388,14 @@ def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, P: flo
     on = g.step >= 0
     mark = int(g.step.max()) + 1
     # the splitting ones only (no dead end) and the spurs (a dead end by design: Spur), best
-    # first order per cost first, `exact` of them
+    # first order per cost first, as many of each kind as the screen has places for
     split: list[tuple[Ear, Face]] = []
     for q in cands:
-        if len(split) == plan.exact:
+        taken = [t for t, _ in split]
+        if plan.screen.full(taken):
             break
+        if not plan.screen.admits(q, taken):
+            continue
         g.step[q.tris] = mark
         nf = e.faces()
         g.step[q.tris] = -1
@@ -3387,6 +3497,7 @@ CHECK_DIVIDES = "ears.divides.p0.1.f2000.e30.gl0.25Croad.n2s0.1.M16.K4.D1"
 CHECK_DETOUR = "ears.paths.grid8.b20.f2000.e30.loop.dt1.gl0.25Croad.n2s0.1.M8.K2.D1"
 CHECK_CONDUCT = "ears.paths.grid8.b20.f2000.e30.spur10-80.nodt.gl0.25k10.n2s0.1.M16.K4.D1"
 CONDUCT_EARS = 2       # conduct: ears built (Conducting) before the rescored ones are judged
+CHECK_KINDS = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.gl0.25k10.n2s0.1.M8.K2s2l.D1"
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
 
 
@@ -3953,7 +4064,7 @@ def names(fault: str | None) -> None:
     if fault not in (None, "keep"):
         raise SystemExit("names' fault: keep")
     ok = True
-    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT]
+    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4492,6 +4603,33 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         ok = len(off.scored) > 0 and worst <= TOL_CONDUCT
         print(f"conduct {bid} {fault or 'none'}: {len(off.scored)} ears, worst rel {worst:.2e} "
               f"(tol {TOL_CONDUCT:g}) -> {'PASS' if ok else 'FAIL'}")
+    elif verb == "kinds":
+        if fault not in (None, "spurs-only"):
+            raise SystemExit("kinds' fault: spurs-only")
+        plan = Plan.of(CHECK_KINDS)
+        pa = plan.candidates
+        assert isinstance(pa, Paths) and isinstance(pa.ends, SpurAndLoop)
+        if fault == "spurs-only":                  # Spur's pool alone
+            plan = replace(plan, candidates=replace(pa, ends=pa.ends.spur))
+        e = world_of(bid, plan.world.contrast.h)
+        g = e.g
+        faces = e.faces()
+        ok = True
+        for k in range(CONDUCT_EARS + 1):
+            on = g.step >= 0
+            st = g.state(on)
+            u, Ps = g.solve(st)
+            off = offer(e, plan, faces, st, u, P=plan.world.judge(e, on, P=Ps), scale=0.0,
+                        log=lambda s: print(s, flush=True))
+            loops = [x for x in off.scored if not x.ear.spur]
+            n_spurs = len(off.scored) - len(loops)
+            good = len(loops) >= 1 and n_spurs >= 1 and all(x.faces.n > faces.n for x in loops)
+            ok &= good
+            print(f"  state {k}: {len(off.cands)} costed ({sum(not q.spur for q in off.cands)} "
+                  f"loops), exact stage {n_spurs} spurs + {len(loops)} loops")
+            built, faces = max(off.scored, key=lambda x: ratio(x.ear))
+            g.step[built.tris] = k
+        print(f"kinds {bid} {fault or 'none'}: -> {'PASS' if ok else 'FAIL'}")
     elif verb == "offer":
         if fault not in (None, "persistence"):
             raise SystemExit("offer's fault: persistence")
@@ -4518,11 +4656,11 @@ def check(verb: str, bid: str, fault: str | None) -> None:
                 best[1] = max(best[1], r)
                 if k < dv.pairs:
                     best[0] = max(best[0], r)
-        ratio = best[0] / best[1]
-        ok = ratio >= TOL_OFFER
+        held = best[0] / best[1]
+        ok = held >= TOL_OFFER
         print(f"offer {bid} {fault or 'none'}: {fc.n} faces, {len(every)} divides; the costed "
               f"{dv.pairs}' best splitting first order per cost {best[0]:.4g}, all divides' "
-              f"{best[1]:.4g}: ratio {ratio:.2f} (tol {TOL_OFFER:g}) -> {'PASS' if ok else 'FAIL'}")
+              f"{best[1]:.4g}: ratio {held:.2f} (tol {TOL_OFFER:g}) -> {'PASS' if ok else 'FAIL'}")
     else:
         raise SystemExit(__doc__)
     if not ok:
