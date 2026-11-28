@@ -11473,3 +11473,53 @@ research/roadless/blockage.py (`run|block|fire|probe <network>`, `table`); rows 
 pass lost its numbers to one singular blocked system (an isolated cell: cuDSS's plan then returned
 nan for every later state, which a pandas mean skipped): now every sealed pocket is found and taken
 off before the solve, the plan made again if one is missed, and a stretch with no P refused.
+
+### Shock Reblock rescored with the metric's own roads: the cheap form, 41785 and 5810 (2026-11-27)
+
+BACKLOG "Shock Reblock scored with the metric's own roads", step 1 (owner 2026-11-27). ears.World
+(commit 024053b8): Grounded (`gl<h>Croad`, every run before) or Conducting (`gl<h>k<kappa>`), the
+grounded leak's first order still screening and picking the `exact` few, those rescored by the
+whole block's solve with the grown roads at kappa 10 (the metric's Boost.road) and only the street
+grounded, the state judged there; build, cost and the D stop as before. Check `conduct` (19570):
+exact gains equal to a direct Growth(Road) solve before and after, rel 0.0; fault `grounded`
+0.21, FAIL. The conducting world tracks the scoring metric: its own L_P on 5810 at D 0.15 is 0.602,
+RUNTIME's 0.599.
+
+    41785 (f100, D0.91; local)   RUNTIME L_P at D       dead-end share     wall     peak
+                                 0.10  0.20  0.40 end   0.10  0.20  0.40
+    loop                         .659  .851  .949 .980     0     0     0   134 s*   -
+    spur10-80                    .650  .810  .900 .984  1.00  1.00   .59   9:24     1.9 GB
+    spur10-80 dt0.1 (rev 4)      .691  .835  .930 .986   .24   .06   .04   6:48     2.4 GB
+    spur10-80 conducting (K4)    .662  .840  .940 .987  1.00  1.00   .60   19:53    1.9 GB
+    both kinds (scratch, 2+2)    .655  .846  .943 .987   .39   .32   .08   13:55    1.9 GB
+
+    5810 (f2000, D0.15)          0.05  0.10  0.15       0.05  0.10  0.15
+    loop (quadro2)               .523  .628  .679          0     0     0   6031 s*
+    spur10-80 (quadro2)          .454  .524  .584        .35   .54   .58   20875 s*
+    spur10-80 dt0.1 (orion)      .503  .609  .653        .06   .07   .09   7:23 h   25.5 GB
+    spur10-80 conducting (orion) .470  .536  .599        .28   .46   .55   12:57 h  19.2 GB
+
+(L_P linear between each run's frames to the D itself; dead-end share ears_compare's, a spur whose
+removal leaves the face count, at the first state reaching D; * the rows' own seconds.)
+
+No closing emerged in the specified form, and it is the screen's doing, not the world's. On 41785
+all 111 conducting ears are spurs: with spur ends, Paths keeps each source's best target by the
+grounded escape objective, nearly always a spur, and the top 4 of the 8 by grounded first order go
+on, so a loop almost never reaches the exact stage. Offered loops (the loop ends' own 8 candidates, rescored
+conducting at states 0 -- 100), the conducting world often prefers one: the best loop's exact gain
+per cost 1.23 against the rescored spurs' best 1.01 at state 5, 0.12 / 0.105 at 15, 0.050 / 0.021
+at 30, 0.092 / 0.024 at 100; and grounded first order per cost barely orders conducting exact gain
+per cost within a pool. A scratch run passing the 2 best spurs and the 2 best splitting loops to
+the exact stage (both.py, not committed) closes: 38 loops of 84 ears, dead-end share .08 at D 0.4,
+34 faces against 20; but its L_P is the all-spur conducting run's within 0.007. On 5810 loops did
+reach the exact stage (11 of 117 ears, early), and the conducting world lifts plain spurs only
+0.012 -- 0.016, trailing Detour by 0.03 -- 0.07 and the loop by 0.05 -- 0.09. Detour is not
+dominated: it leads the conducting run at D 0.10 on 41785 and everywhere on 5810.
+
+Cost. A conducting exact solve is one SuperLU factorization of the whole block: 1.65 s median on
+41785 (593k triangles) against 0.16 s for the grounded restricted solves (the faces shrink); on
+5810 30 s on this workstation, 60 s median on orion (43 -- 73), against 5.3 s grounded. The 5810
+run took 2.2x plain spurs' time (on another node). What would change the verdict: a screen that
+offers loops (both kinds to the exact stage, or the conducting first order (kappa - 1) sigma
+(grad u . t)^2 in place of the grounded one: the BACKLOG's second arm), and only then a low-rank
+corridor update for the time. Rows growth_rows/<block>/<plan>.v4/; tables atlas/blocks/<block>/.
