@@ -11505,11 +11505,11 @@ removal leaves the face count, at the first state reaching D; * the rows' own se
 No closing emerged in the specified form, and it is the screen's doing, not the world's. On 41785
 all 111 conducting ears are spurs: with spur ends, Paths keeps each source's best target by the
 grounded escape objective, nearly always a spur, and the top 4 of the 8 by grounded first order go
-on, so a loop almost never reaches the exact stage. Offered loops (the loop ends' own 8 candidates, rescored
-conducting at states 0 -- 100), the conducting world often prefers one: the best loop's exact gain
-per cost 1.23 against the rescored spurs' best 1.01 at state 5, 0.12 / 0.105 at 15, 0.050 / 0.021
-at 30, 0.092 / 0.024 at 100; and grounded first order per cost barely orders conducting exact gain
-per cost within a pool. A scratch run passing the 2 best spurs and the 2 best splitting loops to
+on, so a loop almost never reaches the exact stage. Offered loops (the loop ends' own 8
+candidates, rescored conducting at states 0 -- 100), the conducting world often prefers one: the
+best loop's exact gain per cost 1.23 against the rescored spurs' best 1.01 at state 5, 0.12 / 0.105
+at 15, 0.050 / 0.021 at 30, 0.092 / 0.024 at 100; and grounded first order per cost barely orders
+conducting exact gain per cost within a pool. A scratch run passing the 2 best spurs and the 2 best splitting loops to
 the exact stage (both.py, not committed) closes: 38 loops of 84 ears, dead-end share .08 at D 0.4,
 34 faces against 20; but its L_P is the all-spur conducting run's within 0.007. On 5810 loops did
 reach the exact stage (11 of 117 ears, early), and the conducting world lifts plain spurs only
