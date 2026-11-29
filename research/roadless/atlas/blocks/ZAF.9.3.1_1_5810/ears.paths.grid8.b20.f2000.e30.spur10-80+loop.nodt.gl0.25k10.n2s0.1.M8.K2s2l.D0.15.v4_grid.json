@@ -1,0 +1,327 @@
+{
+ "block": "ZAF.9.3.1_1_5810",
+ "method": "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.gl0.25k10.n2s0.1.M8.K2s2l.D0.15.v4",
+ "run": "grid",
+ "metric": "cx+shy0.5+s0.125r1b1+R0.5g4x2q4+ve61619b8+xB8c3Lo6214b562S10spavedhliving_street-motorway-primary-residential-secondary-service-tertiary-trunk-unclassifiedv65531d75",
+ "machine": "one process on a workstation CPU (Intel Xeon w7-3455)",
+ "grid": [
+  0.01,
+  0.02,
+  0.03,
+  0.04,
+  0.05,
+  0.06,
+  0.07,
+  0.08,
+  0.09,
+  0.1,
+  0.11,
+  0.12,
+  0.13,
+  0.14,
+  0.15,
+  0.2,
+  0.25,
+  0.3,
+  0.35,
+  0.4,
+  0.45,
+  0.5,
+  0.55,
+  0.6,
+  0.65,
+  0.7,
+  0.75,
+  0.8,
+  0.85,
+  0.9
+ ],
+ "rule": "the shortest prefix whose D_area reaches the target (Network.prefix_len: the lineup's road_rescore.prefix_len for roads)",
+ "frames_seconds": 776.5,
+ "escape_scale": 1063.513690291012,
+ "escape_percentile": 99,
+ "n_homes": 6617,
+ "n_buildings": 6619,
+ "rows": [
+  {
+   "budget": 0.01,
+   "status": "frame",
+   "over": 0.0001,
+   "stop": 4,
+   "frame": "010",
+   "D": 0.0101,
+   "roads": 243,
+   "km": 2.937,
+   "L_P": 0.3259,
+   "C": 159195,
+   "seconds": 1445.9
+  },
+  {
+   "budget": 0.02,
+   "status": "frame",
+   "over": 0.0012,
+   "stop": 8,
+   "frame": "020",
+   "D": 0.0212,
+   "roads": 294,
+   "km": 4.475,
+   "L_P": 0.3962,
+   "C": 248241,
+   "seconds": 2869.1
+  },
+  {
+   "budget": 0.03,
+   "status": "frame",
+   "over": 0.0035,
+   "stop": 15,
+   "frame": "030",
+   "D": 0.0335,
+   "roads": 385,
+   "km": 6.436,
+   "L_P": 0.4523,
+   "C": 361999,
+   "seconds": 5602.0
+  },
+  {
+   "budget": 0.04,
+   "status": "frame",
+   "over": 0.0017,
+   "stop": 19,
+   "frame": "040",
+   "D": 0.0417,
+   "roads": 465,
+   "km": 7.037,
+   "L_P": 0.4722,
+   "C": 393892,
+   "seconds": 7694.5
+  },
+  {
+   "budget": 0.05,
+   "status": "frame",
+   "over": 0.0001,
+   "stop": 25,
+   "frame": "050",
+   "D": 0.0501,
+   "roads": 502,
+   "km": 7.99,
+   "L_P": 0.491,
+   "C": 452365,
+   "seconds": 10597.6
+  },
+  {
+   "budget": 0.06,
+   "status": "frame",
+   "over": 0.0002,
+   "stop": 31,
+   "frame": "060",
+   "D": 0.0602,
+   "roads": 517,
+   "km": 8.754,
+   "L_P": 0.5003,
+   "C": 493752,
+   "seconds": 13006.4
+  },
+  {
+   "budget": 0.07,
+   "status": "frame",
+   "over": 0.0007,
+   "stop": 36,
+   "frame": "070",
+   "D": 0.0707,
+   "roads": 592,
+   "km": 9.76,
+   "L_P": 0.5407,
+   "C": 550309,
+   "seconds": 15150.9
+  },
+  {
+   "budget": 0.08,
+   "status": "frame",
+   "over": 0.0007,
+   "stop": 44,
+   "frame": "080",
+   "D": 0.0807,
+   "roads": 693,
+   "km": 10.566,
+   "L_P": 0.5552,
+   "C": 593633,
+   "seconds": 18503.1
+  },
+  {
+   "budget": 0.09,
+   "status": "frame",
+   "over": 0.0011,
+   "stop": 50,
+   "frame": "090",
+   "D": 0.0911,
+   "roads": 700,
+   "km": 10.9,
+   "L_P": 0.5572,
+   "C": 614035,
+   "seconds": 21013.3
+  },
+  {
+   "budget": 0.1,
+   "status": "frame",
+   "over": 0.0004,
+   "stop": 55,
+   "frame": "100",
+   "D": 0.1004,
+   "roads": 757,
+   "km": 11.581,
+   "L_P": 0.5857,
+   "C": 651488,
+   "seconds": 23128.5
+  },
+  {
+   "budget": 0.11,
+   "status": "frame",
+   "over": 0.0011,
+   "stop": 62,
+   "frame": "110",
+   "D": 0.1111,
+   "roads": 844,
+   "km": 12.465,
+   "L_P": 0.5962,
+   "C": 698566,
+   "seconds": 25506.2
+  },
+  {
+   "budget": 0.12,
+   "status": "frame",
+   "over": 0.002,
+   "stop": 72,
+   "frame": "120",
+   "D": 0.122,
+   "roads": 1232,
+   "km": 13.563,
+   "L_P": 0.6172,
+   "C": 739288,
+   "seconds": 28272.8
+  },
+  {
+   "budget": 0.13,
+   "status": "frame",
+   "over": 0.0004,
+   "stop": 77,
+   "frame": "130",
+   "D": 0.1304,
+   "roads": 1264,
+   "km": 14.106,
+   "L_P": 0.625,
+   "C": 770625,
+   "seconds": 29658.7
+  },
+  {
+   "budget": 0.14,
+   "status": "frame",
+   "over": 0.0019,
+   "stop": 83,
+   "frame": "140",
+   "D": 0.1419,
+   "roads": 1326,
+   "km": 14.65,
+   "L_P": 0.6373,
+   "C": 798767,
+   "seconds": 31326.4
+  },
+  {
+   "budget": 0.15,
+   "status": "frame",
+   "over": 0.0012,
+   "stop": 89,
+   "frame": "150",
+   "D": 0.1512,
+   "roads": 1371,
+   "km": 15.146,
+   "L_P": 0.654,
+   "C": 825925,
+   "seconds": 32992.1
+  },
+  {
+   "budget": 0.2,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.25,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.3,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.35,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.4,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.45,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.5,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.55,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.6,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.65,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.7,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.75,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.8,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.85,
+   "status": "stopped",
+   "D_whole": 0.1527
+  },
+  {
+   "budget": 0.9,
+   "status": "stopped",
+   "D_whole": 0.1527
+  }
+ ],
+ "whole": {
+  "stop": 90,
+  "frame": "153",
+  "D": 0.1527,
+  "roads": 1375,
+  "km": 15.228,
+  "L_P": 0.6561,
+  "C": 830858,
+  "seconds": 33271.6
+ }
+}

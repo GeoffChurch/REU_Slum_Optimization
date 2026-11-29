@@ -11524,3 +11524,47 @@ run took 2.2x plain spurs' time (on another node). What would change the verdict
 offers loops (both kinds to the exact stage, or the conducting first order (kappa - 1) sigma
 (grad u . t)^2 in place of the grounded one: the BACKLOG's second arm), and only then a low-rank
 corridor update for the time. Rows growth_rows/<block>/<plan>.v4/; tables atlas/blocks/<block>/.
+
+### Both kinds to the conducting exact stage, 41785 and 5810 (2026-11-28)
+
+Step 2 (owner 2026-11-28). The screen that kept loops from the conducting rescore (previous entry)
+as code (53324221): ears.Screen (Top, `K<n>`; Kinds, `K<spurs>s<loops>l`, places per kind) and an
+end kind SpurAndLoop (`spur<min>-<max>+loop`: each source its best target in Spur's pool and in
+Loop's, the `pairs` best of each costed, one search for both). Run as
+`ears.paths.grid8.b20.f<f>.e30.spur10-80+loop.nodt.gl0.25k10.n2s0.1.M8.K2s2l.D<D>`. Check `kinds`
+(19570): 2 spurs + 2 splitting loops at the exact stage at every state, PASS; fault `spurs-only`
+(Spur's pool alone) 0 loops, FAIL. On 41785 it rebuilds the scratch run's 84 ears exactly (picks,
+tri_step, every state's L_P), in 742 s against 830 s.
+
+    5810 (f2000, D0.15)          RUNTIME L_P at D     dead-end share    loops/ears  wall     peak
+                                 0.05  0.10  0.15     0.05  0.10  0.15
+    loop (quadro2)               .523  .628  .679        0     0     0     89/89    6031 s*  -
+    spur10-80 (quadro2)          .454  .524  .584      .35   .54   .58     10/128   20875 s* -
+    spur10-80 dt0.1 (orion)      .503  .609  .653      .06   .07   .09     83/139   7:23 h   25.5 GB
+    conducting, K4 (orion)       .470  .536  .599      .28   .46   .55     11/117   12:57 h  19.2 GB
+    conducting, both kinds       .491  .584  .652      .12   .09   .06     57/90    9:17 h   19.2 GB
+
+    41785 (f100, D0.91; local)   0.10  0.20  0.40     0.10  0.20  0.40
+    loop                         .659  .851  .949        0     0     0     42/42    134 s*   -
+    spur10-80                    .650  .810  .900     1.00  1.00   .59      0/113   9:24     1.9 GB
+    spur10-80 dt0.1              .691  .835  .930      .24   .06   .04     27/109   6:48     2.4 GB
+    conducting, K4               .662  .840  .940     1.00  1.00   .60      0/111   19:53    1.9 GB
+    conducting, both kinds       .655  .846  .943      .39   .32   .08     38/84    12:28    1.9 GB
+
+(L_P linear between each run's frames to the D; dead-end share ears_compare's; * the rows' own
+seconds.)
+
+With loops at the exact stage, closing emerges unprompted: on 5810 57 of 90 ears are loops (the
+spurs' share of length .17 at D 0.15 against .57 for the K4 run), the dead-end share falls to .06
+and the faces rise to 61. L_P rises with it: +0.021 / +0.048 / +0.053 over the K4 conducting run
+on 5810 (on 41785 within 0.007 either way). But it does not pass the baselines: on 5810 it ties
+Detour at D 0.15 (.652 against .653) and trails it by 0.012 / 0.025 below, trails the loop by
+0.027 -- 0.044, and on 41785 trails Detour at D 0.10 by 0.036 and the loop at 0.20 and 0.40. So
+Detour is not dominated, and neither form of the conducting rescore is on the frontier for L_P at
+equal D on these two blocks. In the first 7 steps on 5810 every costed candidate was a loop (both
+pools' best were sinks), so only 2 reached the exact stage (3 in 4 more steps, 4 in 79); Kinds
+leaves a kind's places empty when none is costed. A whole-block factorization took 63 s median on
+orion (40 -- 83); the run took 9.3 h, 1.26x Detour's 7.4 h on the same node and 0.72x the K4
+conducting run's (fewer ears: a loop moves D further). What could still move it: the conducting first order as the screen
+(the BACKLOG's second arm), the screen now being what the grounded first order gets wrong; and a
+cheaper exact stage (low-rank corridor update) before any wider K.
