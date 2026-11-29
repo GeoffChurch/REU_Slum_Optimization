@@ -11565,6 +11565,6 @@ equal D on these two blocks. In the first 7 steps on 5810 every costed candidate
 pools' best were sinks), so only 2 reached the exact stage (3 in 4 more steps, 4 in 79); Kinds
 leaves a kind's places empty when none is costed. A whole-block factorization took 63 s median on
 orion (40 -- 83); the run took 9.3 h, 1.26x Detour's 7.4 h on the same node and 0.72x the K4
-conducting run's (fewer ears: a loop moves D further). What could still move it: the conducting first order as the screen
-(the BACKLOG's second arm), the screen now being what the grounded first order gets wrong; and a
-cheaper exact stage (low-rank corridor update) before any wider K.
+conducting run's (fewer ears: a loop moves D further). What could still move it: the conducting
+first order as the screen (the BACKLOG's second arm), the screen now being what the grounded first
+order gets wrong; and a cheaper exact stage (low-rank corridor update) before any wider K.
