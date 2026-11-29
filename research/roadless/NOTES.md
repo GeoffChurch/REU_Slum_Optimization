@@ -11568,3 +11568,65 @@ orion (40 -- 83); the run took 9.3 h, 1.26x Detour's 7.4 h on the same node and 
 conducting run's (fewer ears: a loop moves D further). What could still move it: the conducting
 first order as the screen (the BACKLOG's second arm), the screen now being what the grounded first
 order gets wrong; and a cheaper exact stage (low-rank corridor update) before any wider K.
+
+### The conducting first order as the screen, 41785 and 5810 (2026-11-29)
+
+Step 3 (owner 2026-11-28). The screen the previous entry blamed (the grounded leak's first order)
+replaced by the conducting world's own (49ddcd8b): a third World, RoadWorld (`k<kappa>` in the
+contrast's place), whose Growth is itself in growth.Road, so the first order that picks each
+source's target (Paths' routing) and orders the exact stage (Ear.first) is growth.Road.gains at the
+state's own field, from the solve whose P judges the state (no extra solve, and no grounded solve
+at all). World is the seam because the first order belongs to the Growth's contrast, which World
+already holds. Road.gains is P's derivative along the corridor's conductance toward a road (its
+openness and boost), the small-(kappa - 1) form of the thin inclusion's first order: the normal
+current is weighted kappa - 1, not the finite inclusion's 1 - 1/kappa. Check `roadfirst` (41785, 6
+ears, all 16 costed): against a finite difference of the whole block's P with the corridor 1e-6
+of the way to a road (the eps world's openness is 1e-4: 1e-4 is not yet linear, rel 2e-2), worst
+rel 8.8e-4, PASS; faults `sign` (2.0) and `grounded-field` (Road.gains at the grounded state,
+5.6e-2) FAIL.
+
+Diagnostic first (41785, states of the grounded-screen both-kinds run): Spearman of each first
+order per cost against the conducting exact gain per cost, over the costed candidates as each
+first order routes them (16 a side, union 21 -- 31):
+
+    state (run's D)       0 (0)   10 (.28)  25 (.51)  50 (.80)
+    grounded, union       -.16     -.49      -.74      -.06
+    road, union           +.40     +.37      -.05      +.71
+
+The grounded first order ranks against the conducting exact gain at all four states (strongly at
+two); the road's ranks with it at three, flat at the fourth.
+
+    5810 (f2000, D0.15)          RUNTIME L_P at D     dead-end share    loops/ears  wall     peak
+                                 0.05  0.10  0.15     0.05  0.10  0.15
+    loop (quadro2)               .523  .628  .679        0     0     0     89/89    6031 s*  -
+    spur10-80 dt0.1 (orion)      .503  .609  .653      .06   .07   .09     83/139   7:23 h   25.5 GB
+    grounded screen, K4 (orion)  .470  .536  .599      .28   .46   .55     11/117   12:57 h  19.2 GB
+    grounded screen, K2s2l       .491  .584  .652      .12   .09   .06     57/90    9:17 h   19.2 GB
+    road screen, K2s2l (orion)   .613  .729  .778     .001   .06   .04    138/230   17:05 h  19.2 GB
+
+    41785 (f100, D0.91; local)   0.10  0.20  0.40     0.10  0.20  0.40
+    loop                         .659  .851  .949        0     0     0     42/42    134 s*   -
+    spur10-80 dt0.1              .691  .835  .930      .24   .06   .04     27/109   6:48     2.4 GB
+    grounded screen, K2s2l       .655  .846  .943      .39   .32   .08     38/84    12:28    1.9 GB
+    road screen, K4              .675  .873  .944      .48   .43   .21     26/117   16:24    1.9 GB
+    road screen, K2s2l           .680  .858  .945      .32   .51   .18     31/116   16:26    1.9 GB
+
+(all spur10-80+loop but the loop and Detour rows; L_P linear between each run's frames to the D;
+dead-end share ears_compare's; * the rows' own seconds.)
+
+On 5810 the road screen passes every earlier arm by a wide margin: +0.090 / +0.101 / +0.099 over
+the loop, +0.110 / +0.120 / +0.125 over Detour, +0.122 / +0.145 / +0.126 over the grounded screen
+with the same Kinds. It is not length bought with D: at D 0.15 its network is 17.5 km against
+Detour's 16.5 and the grounded both-kinds run's 15.1. It builds smaller ears (230 to D 0.15, 146
+faces), and closes most of them (138 loops; the dead-end share .04). On 41785 the gain is small:
+the two road-screen runs tie (L_P averaged over D 0.05 -- 0.90 .9045 K4, .9055 K2s2l), are best at
+D 0.20 (K4 .873 against the loop's .851), and trail Detour at D 0.10 (.680 against .691) and the
+loop at 0.40 (.945 against .949). 5810 ran K2s2l because the two tie on 41785 and the K2s2l run
+there has the lower dead-end share at D 0.10 and 0.40; on 5810, the loops' block, the guaranteed
+loop places were worth 0.02 -- 0.05 under the grounded screen; and with the same Kinds, the run
+differs from the previous entry's by the first order alone. Cost: 305 s a step on orion (the state
+solve is now the whole block's conducting factorization, about 60 s, beside the four exact ones),
+17.1 h for 230 ears, 1.8x the grounded-screen run's 9.3 h for 90. What could still move it: the
+finite-kappa normal weight (1 - 1/kappa) in the first order; a cheaper exact stage (low-rank
+corridor update), which matters more now that each step is all whole-block solves; and 5810 with K4,
+not run.
