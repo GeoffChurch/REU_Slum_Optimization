@@ -90,22 +90,27 @@ other side lowers that. In both the ears are built as grown triangles of the gro
 costed the same (dC the corridor's as a kappa-10 road's) and stopped at D, which no world
 changes; only the pick does. The faces no longer decouple, so each rescore is one factorization
 of the whole block on the plan's pattern (its nested-dissection order reused; no low-rank update
-yet).
+yet). RoadWorld (`k<kappa>`, owner 2026-11-28: step 3) puts the Growth itself in the metric's road,
+so the first order too is the conducting one (growth.Road.gains at the state's own field, whose
+solve is the judged P: no grounded solve), for each source's pick and the exact stage's order; the
+grounded first order hardly orders the conducting exact gain (NOTES). Its ears are built and
+costed as in the others.
 
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
     uv run python $E run <block> <plan>
-    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds <block> [fault]
+    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst <block>
+        [fault]
     uv run python $E check horseshoe|names [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
-.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>
-.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting:
-World; `K<exact>` Top, `K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split,
-an ear's ends at least ear_m apart, a spur's end min_m to max_m from its start,
-<router> grid8|pulled|theta|eikonal|visibility (Router; visibility at b0 only, eikonal not at
-binf), <bld> a number or inf (the limit, lexicographic),
+.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>
+.n<nu>s<price>.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>`
+Conducting, `k<kappa>` RoadWorld: World; `K<exact>` Top, `K<spurs>s<loops>l` Kinds: Screen;
+a face under face_m2 not split, an ear's ends at least ear_m apart, a spur's end min_m to max_m
+from its start, <router> grid8|pulled|theta|eikonal|visibility (Router; visibility at b0 only,
+eikonal not at binf), <bld> a number or inf (the limit, lexicographic),
 `.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor attraction, its ears
 loops with no credit by construction), its name adding the code's
 revision (.v<REV>); rows in growth_rows/<block>/<name>/ in growth.py's layout (steps.parquet,
@@ -178,6 +183,12 @@ kinds: the kinds check plan (CHECK_KINDS: spur10-80+loop, K2s2l, conducting) bui
   ears, and at each of its states and the last the exact stage holds at least one loop (that
   splits its face) and one spur. Fault `spurs-only` (the plan's ends Spur alone: few loops are
   costed) fails it.
+roadfirst: after ROADFIRST_EARS ears of the road world's check plan (CHECK_ROAD), for every
+  costed candidate (spurs and loops) the first order (growth.Road.gains at the
+  state's field, summed over the corridor) against a finite difference of the whole block's P
+  with the corridor moved FD_STEP of the way to a road (kt0 + s (1 - kt0), b + s (boost - b)),
+  over FD_STEP, within TOL_ROADFIRST relative. Faults `sign` (the gains negated) and
+  `grounded-field` (Road.gains at the grounded leak's state and field) fail it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2764,15 +2775,16 @@ def _pix_of_lo(lo: F64, shape: tuple[int, int], xy: F64) -> I64:
 
 
 class World(Protocol):
-    """Where an ear's exact gain is taken and a state is judged (module docstring): the screen is
-    the grounded leak's first order in either (`contrast`, the Growth's own world, in which the
-    ears are built, costed and the budget read)."""
+    """Where the first order is taken, an ear's exact gain is taken and a state is judged (module
+    docstring): the first order (the screen: each source's pick and the exact stage's order) is
+    `contrast`'s, the Growth's own world, in which the ears are built, costed and the budget
+    read."""
 
     @property
     def name(self) -> str: ...                    # its token in the plan's name
 
     @property
-    def contrast(self) -> gr.GroundedLeak: ...
+    def contrast(self) -> gr.Contrast: ...
 
     def check(self, g: gr.Growth) -> None:
         """Refuse a Growth this world cannot judge."""
@@ -2858,6 +2870,50 @@ class Conducting:
 
     def judge(self, e: EarWorld, on: B, *, P: float) -> float:
         return e.P_whole(on, self.road)
+
+    def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
+                P: float) -> list[Scored]:
+        scored = []
+        for q, nf in split:
+            on2 = on.copy()
+            on2[q.tris] = True
+            scored.append(Scored(ear=q._replace(exact=P - e.P_whole(on2, self.road)), faces=nf))
+        return scored
+
+    def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
+        return float("nan")
+
+
+@dataclass(frozen=True, kw_only=True)
+class RoadWorld:
+    """The scoring metric's world throughout (`k<kappa>`, owner 2026-11-28: BACKLOG "Shock
+    Reblock scored with the metric's own roads", step 3): the Growth itself in growth.Road (the
+    grown roads conducting at kappa, the metric's own road, only the street grounded), so the
+    first order that picks each source's target and orders the exact stage is the conducting
+    one, growth.Road.gains (per triangle dP/dkt (1 - kt0) + dP/db (boost - b_ways), the discrete
+    derivative of P along the corridor's conductance: the thin inclusion's (kappa - 1) sigma
+    (grad u . t)^2 on open ground, with its normal term and a standing footprint's opening), at
+    the field u of the state's own solve, whose P is the state's judged P (no solve beyond it; no
+    grounded solve at all). The exact stage as Conducting's, the whole block's solve before (that
+    P) and after."""
+    road: gr.Road
+
+    @property
+    def name(self) -> str:
+        return self.road.name
+
+    @property
+    def contrast(self) -> gr.Road:
+        return self.road
+
+    def check(self, g: gr.Growth) -> None:
+        if g.contrast != self.road:
+            raise ValueError(f"a Growth in {g.contrast}, the plan's world is {self.road}")
+        if self.road.kappa != g.m.exits.boost.road:
+            raise ValueError(f"{self.road}: the metric's road is kappa {g.m.exits.boost.road}")
+
+    def judge(self, e: EarWorld, on: B, *, P: float) -> float:
+        return P
 
     def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
                 P: float) -> list[Scored]:
@@ -2963,7 +3019,7 @@ class Plan:
                          r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+)(?P<both>\+loop)?)"
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
-                         r"\.gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))"
+                         r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
                          r"\.M(?P<pairs>[0-9]+)"
                          r"\.K(?:(?P<exact>[0-9]+)|(?P<ks>[0-9]+)s(?P<kl>[0-9]+)l)"
@@ -2972,7 +3028,7 @@ class Plan:
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
-                             ".f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>>.n<nu>s<price>"
+                             ".f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
         cands: Candidates
         if m["bld"] is not None:
@@ -2990,9 +3046,14 @@ class Plan:
         else:
             cands = Divides(tau=float(m["tau"]), pairs=int(m["pairs"]), face_m2=float(m["df"]),
                             ear_m=float(m["de"]))
-        screen = gr.GroundedLeak(h=float(m["h"]))
-        world: World = (Grounded(contrast=screen) if m["kappa"] is None else
-                        Conducting(contrast=screen, road=gr.Road(kappa=float(m["kappa"]))))
+        world: World
+        if m["road"] is not None:
+            world = RoadWorld(road=gr.Road(kappa=float(m["road"])))
+        elif m["kappa"] is None:
+            world = Grounded(contrast=gr.GroundedLeak(h=float(m["h"])))
+        else:
+            world = Conducting(contrast=gr.GroundedLeak(h=float(m["h"])),
+                               road=gr.Road(kappa=float(m["kappa"])))
         return Plan(candidates=cands, world=world,
                     cost=gr.Cost(nu=float(m["nu"]), price=float(m["price"])),
                     screen=(Top(n=int(m["exact"])) if m["exact"] is not None else
@@ -3474,15 +3535,16 @@ def build(e: EarWorld, plan: Plan, *, out: Path, log: Any, steps: int | None = N
     log(f"{faces.n - n0} faces added by {step} ears")
 
 
-def world_of(bid: str, h: float) -> EarWorld:
+def world_of(bid: str, contrast: gr.Contrast) -> EarWorld:
+    """Block `bid`'s EarWorld, its Growth in `contrast` (a plan's World.contrast)."""
     metric = metrics.metric_of(metrics.RUNTIME, device="cpu")
     [b] = common.build_blocks([bid])
-    return EarWorld(gr.growth_of(b, metric, contrast=gr.GroundedLeak(h=h)))
+    return EarWorld(gr.growth_of(b, metric, contrast=contrast))
 
 
 def run(bid: str, plan: Plan) -> None:
     t0 = time.time()
-    e = world_of(bid, plan.world.contrast.h)
+    e = world_of(bid, plan.world.contrast)
     print(f"{bid} {plan.name}: {e.g.nt} triangles, raster {e.ra.shape} ({time.time() - t0:.0f}s)",
           flush=True)
     build(e, plan, out=gr.OUT / bid / plan.name, log=lambda s: print(s, flush=True))
@@ -3498,6 +3560,13 @@ CHECK_DETOUR = "ears.paths.grid8.b20.f2000.e30.loop.dt1.gl0.25Croad.n2s0.1.M8.K2
 CHECK_CONDUCT = "ears.paths.grid8.b20.f2000.e30.spur10-80.nodt.gl0.25k10.n2s0.1.M16.K4.D1"
 CONDUCT_EARS = 2       # conduct: ears built (Conducting) before the rescored ones are judged
 CHECK_KINDS = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.gl0.25k10.n2s0.1.M8.K2s2l.D1"
+CHECK_ROAD = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.n2s0.1.M8.K2s2l.D1"
+ROADFIRST_EARS = 6     # roadfirst: ears built first (41785: 16 costed then; at 2 ears the top
+                       # few lie far from the roads, where the grounded field's is the same)
+FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (the eps world's
+                       # openness is 1e-4: P is linear in it only well below; 41785, 2 ears: rel
+                       # 2.1e-2 at 1e-4, 2.7e-3 at 1e-5, 2.8e-4 at 1e-6, 3e-5 at 1e-7)
+TOL_ROADFIRST = 2e-3   # roadfirst: |first order - finite difference| over the finite difference
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
 
 
@@ -4056,7 +4125,7 @@ def router_check(test: str, fault: str | None) -> None:
 
 def names(fault: str | None) -> None:
     """Every check plan's name round-trips, every router's too (each check paths plan with its
-    router swapped in), each name with its world's kind dropped (`gl<h>` alone: World) is
+    router swapped in), each name with its world's kind dropped (`gl<h>` or `k` alone: World) is
     refused, and each paths name with its attraction token or its router token dropped is
     refused (the tokens are required: a name that omits one means nothing; the router's is how
     a pre-2026-11-19 name, which had none, is refused). Fault `keep` (the tokens kept) fails
@@ -4064,7 +4133,8 @@ def names(fault: str | None) -> None:
     if fault not in (None, "keep"):
         raise SystemExit("names' fault: keep")
     ok = True
-    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS]
+    specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS,
+             CHECK_ROAD]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4073,8 +4143,9 @@ def names(fault: str | None) -> None:
         back = p.name == f"{spec}.v{REV}"
         ok &= back
         print(f"  {spec}: {'round-trips' if back else f'named {p.name}'}")
-        world = f".{p.world.name}."               # its kind dropped: gl<h> names no world
-        bare = spec if fault == "keep" else spec.replace(world, f".gl{p.world.contrast.h:g}.", 1)
+        world = f".{p.world.name}."               # its kind dropped: gl<h> or k names no world
+        kind = re.sub(r"(Croad|k[0-9.]+)$", "", p.world.name) or "k"
+        bare = spec if fault == "keep" else spec.replace(world, f".{kind}.", 1)
         try:
             Plan.of(bare)
             refused = False
@@ -4130,7 +4201,7 @@ def vector_check(bid: str, fault: str | None) -> None:
         print(f"vector {bid}: mutant {fault}")
         _mutant(fault).vector_check(bid, None)
         return
-    e = world_of(bid, 0.25)
+    e = world_of(bid, gr.GroundedLeak(h=0.25))
     g = e.g
     st = g.state(g.step >= 0)
     u, _ = g.solve(st)
@@ -4188,7 +4259,7 @@ def share_check(bid: str, fault: str | None) -> None:
         print(f"share {bid}: mutant {fault}")
         _mutant(fault).share_check(bid, None)
         return
-    e = world_of(bid, 0.25)
+    e = world_of(bid, gr.GroundedLeak(h=0.25))
     ra = e.ra
     R = gr.ROAD_W / 2.0
     U = shapely.union_all(np.asarray(e.g.m.geo.polys))
@@ -4268,7 +4339,7 @@ def rings_check(bid: str, fault: str | None) -> None:
         return
     plan = Plan.of(RINGS_PLAN)
     assert isinstance(plan.candidates, Paths)
-    e = world_of(bid, plan.world.contrast.h)
+    e = world_of(bid, plan.world.contrast)
     ring = e.arcs(e.faces()).ring
     n0 = len(np.unique(ring[ring >= 0]))
     rec = _Offers(inner=plan.candidates, offers=[])
@@ -4300,7 +4371,7 @@ def binf_check(bid: str, fault: str | None) -> None:
     for spec in BINF_PLANS:
         plan = Plan.of(spec)
         assert isinstance(plan.candidates, Paths)
-        e = world_of(bid, plan.world.contrast.h)
+        e = world_of(bid, plan.world.contrast)
         out = gr.OUT / bid / f"check.{plan.name}"
         lines: list[str] = []
         build(e, plan, out=out, log=lambda s, lines=lines: (lines.append(s), print(s, flush=True)),
@@ -4330,7 +4401,7 @@ def limit_check(bid: str, fault: str | None) -> None:
         print(f"limit {bid}: mutant {fault}")
         _mutant(fault).limit_check(bid, None)
         return
-    e = world_of(bid, 0.25)
+    e = world_of(bid, gr.GroundedLeak(h=0.25))
     g = e.g
     st = g.state(g.step >= 0)
     u, _ = g.solve(st)
@@ -4390,10 +4461,40 @@ def limit_check(bid: str, fault: str | None) -> None:
         raise SystemExit(1)
 
 
-def _short(bid: str, h: float, n: int, *, spec: str) -> EarWorld:
-    """A world with `n` ears built by the check plan `spec` at leak h."""
+@dataclass(frozen=True, kw_only=True)
+class _Toward:
+    """roadfirst's contrast: `road`'s world with the triangles `tris` moved `share` of the way from
+    their eps-world factors to a grown road's (openness and boost)."""
+    road: gr.Road
+    tris: I64
+    share: float
+
+    @property
+    def name(self) -> str:
+        return f"{self.road.name}~{self.share:g}"
+
+    @property
+    def grounded(self) -> bool:
+        return self.road.grounded
+
+    def c_boost(self, bw: F64) -> F64:
+        return self.road.c_boost(bw)
+
+    def gains(self, g: gr.Growth, st: gcl.State, u: F64) -> F64:
+        return self.road.gains(g, st, u)
+
+    def world(self, g: gr.Growth, on: B) -> tuple[F64, F64, F64 | None]:
+        kt, b, _ = self.road.world(g, on)
+        t = self.tris
+        kt[t] = g.kt0[t] + self.share * (1.0 - g.kt0[t])
+        b[t] = g.bw[t] + self.share * (self.road.c_boost(g.bw)[t] - g.bw[t])
+        return kt, b, None
+
+
+def _short(bid: str, n: int, *, spec: str) -> EarWorld:
+    """A world with `n` ears built by the check plan `spec` (in its World's contrast)."""
     plan = Plan.of(spec)
-    e = world_of(bid, h)
+    e = world_of(bid, plan.world.contrast)
     build(e, plan, out=gr.OUT / bid / f"check.{plan.name}", log=lambda s: print(s, flush=True),
           steps=n)
     return e
@@ -4403,7 +4504,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
     if verb == "decouple":
         if fault not in (None, "weak-leak"):
             raise SystemExit("decouple's fault: weak-leak")
-        e = _short(bid, gr.GroundedLeak(h=0.25).h, 3, spec=CHECK_PLAN)
+        e = _short(bid, 3, spec=CHECK_PLAN)
         if fault == "weak-leak":
             e.g.contrast = gr.GroundedLeak(h=WEAK_H)
         on = e.g.step >= 0
@@ -4419,7 +4520,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
     elif verb == "first":
         if fault not in (None, "abs-u"):
             raise SystemExit("first's fault: abs-u")
-        e = _short(bid, 0.25, 2, spec=CHECK_PLAN)
+        e = _short(bid, 2, spec=CHECK_PLAN)
         g = e.g
         g.contrast = gr.GroundedLeak(h=FIRST_H)
         on = g.step >= 0
@@ -4454,7 +4555,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
             return
         if fault not in (None, "spur"):
             raise SystemExit("ends' fault: spur|vertex-sites")
-        e = _short(bid, 0.25, 0, spec=CHECK_PLAN)
+        e = _short(bid, 0, spec=CHECK_PLAN)
         g = e.g
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)
@@ -4496,7 +4597,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         if fault not in (None, "both-ends"):
             raise SystemExit("spur's fault: both-ends")
         plan = Plan.of(CHECK_SPUR)
-        e = _short(bid, plan.world.contrast.h, 0, spec=CHECK_SPUR)
+        e = _short(bid, 0, spec=CHECK_SPUR)
         g = e.g
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)
@@ -4530,7 +4631,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         plan = Plan.of(CHECK_DETOUR)
         pa = plan.candidates
         assert isinstance(pa, Paths)
-        e = _short(bid, plan.world.contrast.h, DETOUR_EARS, spec=CHECK_PLAN)
+        e = _short(bid, DETOUR_EARS, spec=CHECK_PLAN)
         g, ra = e.g, e.ra
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)
@@ -4578,7 +4679,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         plan = Plan.of(CHECK_CONDUCT)
         assert isinstance(plan.world, Conducting)
         road = plan.world.road
-        e = _short(bid, plan.world.contrast.h, CONDUCT_EARS, spec=CHECK_CONDUCT)
+        e = _short(bid, CONDUCT_EARS, spec=CHECK_CONDUCT)
         g = e.g
         on = g.step >= 0
         st = g.state(on)
@@ -4611,7 +4712,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         assert isinstance(pa, Paths) and isinstance(pa.ends, SpurAndLoop)
         if fault == "spurs-only":                  # Spur's pool alone
             plan = replace(plan, candidates=replace(pa, ends=pa.ends.spur))
-        e = world_of(bid, plan.world.contrast.h)
+        e = world_of(bid, plan.world.contrast)
         g = e.g
         faces = e.faces()
         ok = True
@@ -4630,13 +4731,43 @@ def check(verb: str, bid: str, fault: str | None) -> None:
             built, faces = max(off.scored, key=lambda x: ratio(x.ear))
             g.step[built.tris] = k
         print(f"kinds {bid} {fault or 'none'}: -> {'PASS' if ok else 'FAIL'}")
+    elif verb == "roadfirst":
+        if fault not in (None, "sign", "grounded-field"):
+            raise SystemExit("roadfirst's faults: sign|grounded-field")
+        plan = Plan.of(CHECK_ROAD)
+        assert isinstance(plan.world, RoadWorld)
+        road = plan.world.road
+        e = _short(bid, ROADFIRST_EARS, spec=CHECK_ROAD)
+        g = e.g
+        on = g.step >= 0
+        st = g.state(on)
+        u, P = g.solve(st)
+        if fault == "grounded-field":              # the road's formula at the grounded field
+            gl = gr.Growth(g.m, contrast=gr.GroundedLeak(h=0.25))
+            st_g = gl.state(on)
+            gain = road.gains(g, st_g, gl.solve(st_g)[0])
+        else:
+            gain = road.gains(g, st, u) * (-1.0 if fault == "sign" else 1.0)
+        cands = plan.candidates.ears(e, e.faces(), road.gains(g, st, u), cost=plan.cost,
+                                     scale=0.0)
+        worst = 0.0
+        for q in cands:
+            fd = (P - e.P_whole(on, _Toward(road=road, tris=q.tris, share=FD_STEP))) / FD_STEP
+            first = float(gain[q.tris].sum())
+            rel = abs(first - fd) / abs(fd)
+            worst = max(worst, rel)
+            print(f"  {'spur' if q.spur else 'loop'} of {len(q.tris)} triangles: first order "
+                  f"{first:.6e}, finite difference {fd:.6e}, rel {rel:.2e}")
+        ok = worst <= TOL_ROADFIRST
+        print(f"roadfirst {bid} {fault or 'none'}: worst rel {worst:.2e} (tol {TOL_ROADFIRST:g}) "
+              f"-> {'PASS' if ok else 'FAIL'}")
     elif verb == "offer":
         if fault not in (None, "persistence"):
             raise SystemExit("offer's fault: persistence")
         plan = Plan.of(CHECK_DIVIDES)
         dv = plan.candidates
         assert isinstance(dv, Divides)
-        e = _short(bid, plan.world.contrast.h, OFFER_EARS, spec=CHECK_DIVIDES)
+        e = _short(bid, OFFER_EARS, spec=CHECK_DIVIDES)
         g = e.g
         st = g.state(g.step >= 0)
         u, _ = g.solve(st)

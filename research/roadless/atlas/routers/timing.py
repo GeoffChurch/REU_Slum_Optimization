@@ -18,6 +18,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import ears  # noqa: E402
+import growth as gr  # noqa: E402
 
 REPEAT = 3
 PLAN = "ears.paths.{r}.b{b:g}.f2000.e30.loop.nodt.gl0.25Croad.n2s0.1.M8.K4.D1"
@@ -28,7 +29,7 @@ def main(bids: list[str]) -> None:
     out = HERE / "results" / "timing.csv"
     out.parent.mkdir(exist_ok=True)
     for bid in bids:
-        e = ears.world_of(bid, 0.25)
+        e = ears.world_of(bid, gr.GroundedLeak(h=0.25))
         g = e.g
         st = g.state(g.step >= 0)
         u, P = g.solve(st)

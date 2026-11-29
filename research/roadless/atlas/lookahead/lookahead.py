@@ -374,11 +374,11 @@ def check_greedy(bid: str, plan: ears.Plan, fault: str | None) -> None:
     Fault `second` (greedy taking each step's second-best rescored ear) fails it."""
     if fault not in (None, "second"):
         raise SystemExit("greedy's fault: second")
-    e = ears.world_of(bid, plan.world.contrast.h)
+    e = ears.world_of(bid, plan.world.contrast)
     out = ROWS / "check" / bid / plan.name
     ears.build(e, plan, out=out, log=lambda s: None, steps=CHECK_STEPS)
     built = pd.read_parquet(out / "picks.parquet")
-    e2 = ears.world_of(bid, plan.world.contrast.h)
+    e2 = ears.world_of(bid, plan.world.contrast)
     sp = Space(e2, plan, log=lambda s: None)
     n = sp.node((), scale=0.0)
     ok = True

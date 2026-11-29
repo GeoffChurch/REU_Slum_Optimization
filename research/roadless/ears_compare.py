@@ -7,7 +7,8 @@ a spur an ear later closed, or one that ended near another road, bounds two and 
 and the worst-off home (the largest home escape time, and its population-weighted 95th
 percentile); at the run's end, its wall time. L_P_at and L_P are the run's own world's (its
 rows': ears.World.judge, Conducting's for a `gl<h>k<kappa>` run), L_P_check and the escape times
-the grounded world's; a run is labelled by its ends, attraction and world.
+the first run's Growth's (its World.contrast: the grounded leak's but for a `k<kappa>` run, the
+road's); a run is labelled by its ends, attraction and world.
 
     uv run python research/roadless/ears_compare.py <block> <D,D,...> <run> [<run> ...]
 """
@@ -40,7 +41,7 @@ def main(bid: str, targets: list[float], runs: list[str]) -> None:
         p = pd.read_parquet(d / "picks.parquet")
         ts = pd.read_parquet(d / "tri_step.parquet")["step"].to_numpy()
         if e is None:
-            e = ears.world_of(bid, ears.Plan.of(run.rsplit(".v", 1)[0]).world.contrast.h)
+            e = ears.world_of(bid, ears.Plan.of(run.rsplit(".v", 1)[0]).world.contrast)
         g = e.g
         pop = g.m.pop
         for D in [*targets, None]:
