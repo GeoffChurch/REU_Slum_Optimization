@@ -96,26 +96,35 @@ solve is the judged P: no grounded solve), for each source's pick and the exact 
 grounded first order hardly orders the conducting exact gain (NOTES). Its ears are built and
 costed as in the others.
 
+The candidates themselves can come from the field (Morse, `morse.p<tau>.f<face_m2>.e<ear_m>
+.s<spur_m>.<ls|lsp>`, owner 2026-11-29: the BACKLOG's second arm) in place of a router's paths:
+the lines of u's persistence-simplified Morse-Smale complex, up from the network to a peak (a
+spur to its hotspot) and through a saddle (`lsp`: or a peak) down to the network on both sides (a
+loop; from a loaded tip, its continuation), costed as `divides`' (`costed`), the best first order
+per metre in each kind.
+
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
     uv run python $E run <block> <plan>
-    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst <block>
-        [fault]
+    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst|morse
+        <block> [fault]
     uv run python $E check horseshoe|names [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
-.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>
-.n<nu>s<price>.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D> (`gl<h>Croad` Grounded, `gl<h>k<kappa>`
-Conducting, `k<kappa>` RoadWorld: World; `K<exact>` Top, `K<spurs>s<loops>l` Kinds: Screen;
-a face under face_m2 not split, an ear's ends at least ear_m apart, a spur's end min_m to max_m
-from its start, <router> grid8|pulled|theta|eikonal|visibility (Router; visibility at b0 only,
-eikonal not at binf), <bld> a number or inf (the limit, lexicographic),
-`.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor attraction, its ears
-loops with no credit by construction), its name adding the code's
-revision (.v<REV>); rows in growth_rows/<block>/<name>/ in growth.py's layout (steps.parquet,
-picks.parquet one row per ear with whether it is a spur and its detour saving and credit,
-bridges.parquet empty, tri_step.parquet), so the growth runs' frames and plates read them.
+.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>|morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>
+.<ls|lsp>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>
+(`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World; `K<exact>` Top,
+`K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split, an ear's ends at least ear_m
+apart, a spur's end min_m to max_m from its start, <router> grid8|pulled|theta|eikonal|visibility
+(Router; visibility at b0 only, eikonal not at binf), <bld> a number or inf (the limit,
+lexicographic), `.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor
+attraction, its ears loops with no credit by construction; a morse name neither, its spurs' peaks
+at least spur_m from their start, tau a persistence over the face's largest u, `ls` loops through
+saddles, `lsp` through saddles and peaks), its name adding
+the code's revision (.v<REV>); rows in growth_rows/<block>/<name>/ in growth.py's layout
+(steps.parquet, picks.parquet one row per ear with whether it is a spur and its detour saving and
+credit, bridges.parquet empty, tri_step.parquet), so the growth runs' frames and plates read them.
 
 Checks, each run both ways:
 decouple: a state with a few ears on the block, the global P against the sum of its faces' P
@@ -189,6 +198,15 @@ roadfirst: after ROADFIRST_EARS ears of the road world's check plan (CHECK_ROAD)
   with the corridor moved FD_STEP of the way to a road (kt0 + s (1 - kt0), b + s (boost - b)),
   over FD_STEP, within TOL_ROADFIRST relative. Faults `sign` (the gains negated) and
   `grounded-field` (Road.gains at the grounded leak's state and field) fail it.
+morse: first a field whose complex is known (two Gaussian hills on a raster walled by sinks):
+  `morse_lines` gives exactly a spur to each hill's top pixel and one loop through the pass
+  between them (the lowest pixel of the ridge joining them) to the two long walls, each line
+  monotone in u (a spur rising from the network, a loop rising to its apex and falling). Then on
+  the block, after MORSE_EARS ears of the Morse check plan (CHECK_MORSE, the road world), every
+  line from the state's own field rises from a sink to its apex and (a loop) falls to another,
+  strictly in the conducting u; the loops with an end at a built spur's tip (its continuation)
+  are counted. Faults `no-saddles` (the saddles' loops dropped) and `grounded-field` (the lines
+  from the grounded leak's field) fail it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2463,12 +2481,14 @@ def rank(num: F64, cost: F64, length: F64 | None) -> tuple[I64, F64]:
 
 
 class Divide(NamedTuple):
-    """A candidate cut of one face: its pixels in order from one boundary end to the other, its
-    persistence (the strict basins' pass over the face's largest u; the harmonic split's median
-    u along it over the largest), and which construction gave it."""
+    """A candidate line in one face: its pixels in order from its network end (a spur's) or from
+    one boundary end to the other, its persistence over the face's largest u (the strict basins'
+    pass; the harmonic split's median u along it; Morse's peak or saddle pair), which construction
+    gave it, and whether it is a spur (its far end on open ground: Morse's peaks)."""
     pixels: I64
     persistence: float
     kind: str
+    spur: bool
 
 
 def _ms_cut(u: F64, on: B, edge: B, a: I64, b: I64, *, tau: float) -> B:
@@ -2647,7 +2667,8 @@ def _cuts(u: F64, xy: F64, cut: B, edge: B, a: I64, b: I64, *, umax: float,
             if h in seen:
                 continue
             seen.add(h)
-            out.append(Divide(pixels=px, persistence=float(np.median(u[px])) / umax, kind=kind))
+            out.append(Divide(pixels=px, persistence=float(np.median(u[px])) / umax, kind=kind,
+                              spur=False))
     return out
 
 
@@ -2704,32 +2725,316 @@ class Divides:
         for f in np.flatnonzero(faces.area >= self.face_m2):
             ds = divides(e.u_pix, pf, sink, ra.ea, ra.eb, ra.xy, ra.bld, face=int(f),
                          tau=self.tau, stretch_m=STRETCH_M, ear_m=self.ear_m)
-            for d in _distinct(ds, ra.xy):
-                L = float(np.hypot(*np.diff(ra.xy[d.pixels], axis=0).T).sum())
-                out.append(Offer(face=int(f), divide=d,
-                                 per_m=float(gp[d.pixels].sum()) / max(L, PIX)))
+            out += [Offer(face=int(f), divide=d, per_m=_per_m(d, ra.xy, gp))
+                    for d in _distinct(ds, ra.xy)]
         out.sort(key=lambda o: -o.per_m)
         return out
 
     def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
              scale: float) -> list[Ear]:
-        return self.costed(e, self.offers(e, faces, gain)[:self.pairs], gain, cost=cost)
+        return costed(e, self.offers(e, faces, gain)[:self.pairs], gain, cost=cost)
 
-    @staticmethod
-    def costed(e: EarWorld, offers: list[Offer], gain: F64, *, cost: gr.Cost) -> list[Ear]:
-        g, ra = e.g, e.ra
-        out = []
-        for o in offers:
-            f, d = o.face, o.divide
-            tris = e.corridor(ra.xy[d.pixels], spur=False)
-            if not len(tris):
+
+def costed(e: EarWorld, offers: list[Offer], gain: F64, *, cost: gr.Cost) -> list[Ear]:
+    """The offered lines' corridors (a spur's joined at its first pixel only), costs and first
+    orders (Divides, Morse)."""
+    g, ra = e.g, e.ra
+    out = []
+    for o in offers:
+        f, d = o.face, o.divide
+        tris = e.corridor(ra.xy[d.pixels], spur=d.spur)
+        if not len(tris):
+            continue
+        dD, dC = g.costs_of(tris)
+        c = float(cost.of(np.array([dD]), np.array([dC]), P0=g.P0)[0])
+        out.append(Ear(face=f, path=d.pixels, line=ra.xy[d.pixels], spur=d.spur, tris=tris,
+                       dD=dD, dC=dC, cost=c,
+                       first=float(gain[tris].sum()), saving=0.0, credit=0.0, exact=np.nan))
+    return out
+
+
+def _per_m(o: Divide, xy: F64, gp: F64) -> float:
+    """A line's first-order gain (per pixel, `gp`) summed along its pixels, per metre of it."""
+    L = float(np.hypot(*np.diff(xy[o.pixels], axis=0).T).sum())
+    return float(gp[o.pixels].sum()) / max(L, PIX)
+
+
+# ---------------------------------------------------------------- Morse (BACKLOG, second arm)
+
+_RING = np.array([(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)],
+                 dtype=np.int64)     # a pixel's 8 neighbours in cyclic order (di, dj)
+
+
+@njit(cache=True)
+def _walkable(q: int, f: int, lab: I64, sink: NDArray[np.bool_]) -> bool:
+    return bool(sink[q] or lab[q] == f)
+
+
+@njit(cache=True)
+def _superlevel(u: F64, lab: I64, sink: NDArray[np.bool_], order: I64, nx: int, ny: int,
+                ring: I64) -> tuple[F64, F64]:
+    """The superlevel filtration of u over the faces' open pixels (lab >= 0, off every sink),
+    `order` them by u descending, 8-neighbours of one face joined (union-find, the elder rule):
+    per pixel its persistence as a peak (u at its birth less u where it merged into an older
+    peak's component; nan if it is no peak; inf for each component's eldest, which never merges)
+    and as a saddle (the largest such drop among the merges it closes; nan if it closes none)."""
+    n = len(u)
+    parent = -np.ones(n, dtype=np.int64)
+    peak = -np.ones(n, dtype=np.int64)
+    pk = np.full(n, np.nan)
+    sd = np.full(n, np.nan)
+    roots = np.empty(8, dtype=np.int64)
+    for p in order:
+        i, j = p // ny, p % ny
+        k = 0
+        for r in range(8):
+            ii, jj = i + ring[r, 0], j + ring[r, 1]
+            if ii < 0 or jj < 0 or ii >= nx or jj >= ny:
                 continue
-            dD, dC = g.costs_of(tris)
-            c = float(cost.of(np.array([dD]), np.array([dC]), P0=g.P0)[0])
-            out.append(Ear(face=f, path=d.pixels, line=ra.xy[d.pixels], spur=False, tris=tris,
-                           dD=dD, dC=dC, cost=c,
-                           first=float(gain[tris].sum()), saving=0.0, credit=0.0, exact=np.nan))
+            q = ii * ny + jj
+            if parent[q] < 0 or lab[q] != lab[p]:
+                continue
+            x = q
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            seen = False
+            for m in range(k):
+                if roots[m] == x:
+                    seen = True
+            if not seen:
+                roots[k] = x
+                k += 1
+        if k == 0:
+            parent[p] = p
+            peak[p] = p
+            pk[p] = np.inf
+            continue
+        old = roots[0]                                   # the eldest: the highest peak
+        for m in range(1, k):
+            if u[peak[roots[m]]] > u[peak[old]]:
+                old = roots[m]
+        for m in range(k):
+            r = roots[m]
+            if r == old:
+                continue
+            drop = u[peak[r]] - u[p]
+            pk[peak[r]] = drop
+            if not drop <= sd[p]:                        # nan compares false: the first sets it
+                sd[p] = drop
+            parent[r] = old
+        parent[p] = old
+    return pk, sd
+
+
+@njit(cache=True)
+def _descent(u: F64, lab: I64, sink: NDArray[np.bool_], p0: int, f: int, nx: int, ny: int,
+             ring: I64) -> I64:
+    """The steepest-descent line of u from p0 (each step to the walkable 8-neighbour with the
+    largest drop per metre) to the first sink pixel, p0 first; empty if it stops on open ground
+    (no lower neighbour: a pit of the raster's u)."""
+    path = [p0]
+    p = p0
+    while not sink[p]:
+        i, j = p // ny, p % ny
+        best, nxt = 0.0, -1
+        for r in range(8):
+            ii, jj = i + ring[r, 0], j + ring[r, 1]
+            if ii < 0 or jj < 0 or ii >= nx or jj >= ny:
+                continue
+            q = ii * ny + jj
+            if not _walkable(q, f, lab, sink):
+                continue
+            s = (u[p] - u[q]) / np.hypot(float(ring[r, 0]), float(ring[r, 1]))
+            if s > best:
+                best, nxt = s, q
+        if nxt < 0:
+            return np.empty(0, dtype=np.int64)
+        path.append(nxt)
+        p = nxt
+    return np.array(path, dtype=np.int64)
+
+
+@njit(cache=True)
+def _lower_runs(u: F64, lab: I64, sink: NDArray[np.bool_], s: int, nx: int, ny: int,
+                ring: I64) -> I64:
+    """A saddle's descending directions: its 8-neighbour ring's runs of walkable pixels lower
+    than it (a sink counts as lower), each run's steepest pixel, in ring order."""
+    i, j = s // ny, s % ny
+    f = lab[s]
+    low = np.zeros(8, dtype=np.bool_)
+    q8 = -np.ones(8, dtype=np.int64)
+    for r in range(8):
+        ii, jj = i + ring[r, 0], j + ring[r, 1]
+        if ii < 0 or jj < 0 or ii >= nx or jj >= ny:
+            continue
+        q = ii * ny + jj
+        if _walkable(q, f, lab, sink) and (sink[q] or u[q] < u[s]):
+            low[r] = True
+            q8[r] = q
+    if low.all():
+        return np.empty(0, dtype=np.int64)
+    start = 0
+    while low[start]:
+        start += 1                                       # a run begins after a non-lower pixel
+    out = []
+    best, bq = -1.0, -1
+    for t in range(1, 9):
+        r = (start + t) % 8
+        if low[r]:
+            sl = (u[s] - u[q8[r]]) / np.hypot(float(ring[r, 0]), float(ring[r, 1]))
+            if sl > best:
+                best, bq = sl, q8[r]
+        elif bq >= 0:
+            out.append(bq)
+            best, bq = -1.0, -1
+    return np.array(out, dtype=np.int64)
+
+
+@njit(cache=True)
+def _below(u: F64, lab: I64, sink: NDArray[np.bool_], p: int, nx: int, ny: int,
+           ring: I64) -> I64:
+    """A peak's descending directions: its walkable 8-neighbours lower than it (or sinks)."""
+    i, j = p // ny, p % ny
+    out = []
+    for r in range(8):
+        ii, jj = i + ring[r, 0], j + ring[r, 1]
+        if ii < 0 or jj < 0 or ii >= nx or jj >= ny:
+            continue
+        q = ii * ny + jj
+        if _walkable(q, lab[p], lab, sink) and (sink[q] or u[q] < u[p]):
+            out.append(q)
+    return np.array(out, dtype=np.int64)
+
+
+def morse_lines(u: F64, lab: I64, sink: B, shape: tuple[int, int], xy: F64, *, faces: I64,
+                tau: float, ear_m: float, spur_m: float,
+                through_peaks: bool) -> list[tuple[int, Divide]]:
+    """The candidate lines of u's persistence-simplified Morse-Smale complex in the faces `faces`
+    of a pixel raster (pure in its inputs, as `divides`). u: per pixel the potential; lab: per
+    pixel its face (-1 off every face); sink: per pixel whether it lies on the network (the street
+    or a grown road), where every line ends; xy: per pixel its centre. The superlevel filtration
+    (`_superlevel`) gives each face's peaks and saddles with their persistence; those of at least
+    tau times the face's largest u survive. A surviving peak gives a spur: its steepest-descent
+    line to the network, reversed (network first), its peak at least spur_m from where it joins
+    in a straight line. A surviving saddle gives a loop: of its descending directions
+    (`_lower_runs`) the two whose steepest-descent lines end farthest apart on the network, at
+    least ear_m, joined through it (the network up to the saddle and down to the network beyond:
+    from a loaded tip, the continuation to the other side). With `through_peaks` a surviving
+    peak gives a loop too, the same way, its descending directions its 8 neighbours (the spur to
+    its hotspot carried on down the far side: a face bounded by the network is a disk, so it has
+    one saddle fewer than peaks, and once one persistent peak is left it has no saddle and no
+    loop). Each line once."""
+    nx, ny = shape
+    lab = np.asarray(lab, dtype=np.int64)
+    open_ = np.isin(lab, faces) & ~sink
+    idx = np.flatnonzero(open_)
+    order = idx[np.argsort(-u[idx], kind="stable")]
+    pk, sd = _superlevel(u, lab, sink, order, nx, ny, _RING)
+    out: list[tuple[int, Divide]] = []
+    seen: set[bytes] = set()
+    for f in faces:
+        on = open_ & (lab == f)
+        if not on.any():
+            continue
+        umax = float(u[on].max())
+        floor = float(u[on].min())
+        for p in np.flatnonzero(on & (pk >= tau * umax)):
+            line = _descent(u, lab, sink, int(p), int(f), nx, ny, _RING)[::-1]
+            if not len(line) or np.hypot(*(xy[line[-1]] - xy[line[0]])) < spur_m:
+                continue
+            h = np.sort(line).tobytes()
+            if h not in seen:
+                seen.add(h)
+                per = (min(float(pk[p]), u[p] - floor)) / umax
+                out.append((int(f), Divide(pixels=line, persistence=per, kind="peak",
+                                           spur=True)))
+        apexes = [(int(s), "saddle", float(sd[s]) / umax,
+                   _lower_runs(u, lab, sink, int(s), nx, ny, _RING))
+                  for s in np.flatnonzero(on & (sd >= tau * umax))]
+        if through_peaks:
+            apexes += [(int(p), "peakloop", min(float(pk[p]), u[p] - floor) / umax,
+                        _below(u, lab, sink, int(p), nx, ny, _RING))
+                       for p in np.flatnonzero(on & (pk >= tau * umax))]
+        for s, kind, per, runs in apexes:
+            downs = [d for d in (_descent(u, lab, sink, int(q), int(f), nx, ny, _RING)
+                                 for q in runs) if len(d)]
+            best, pair = ear_m, None
+            for a in range(len(downs)):
+                for b in range(a + 1, len(downs)):
+                    gap = float(np.hypot(*(xy[downs[a][-1]] - xy[downs[b][-1]])))
+                    if gap >= best:
+                        best, pair = gap, (downs[a], downs[b])
+            if pair is None:
+                continue
+            line = np.concatenate([pair[0][::-1], [s], pair[1]]).astype(np.int64)
+            h = np.sort(line).tobytes()
+            if h not in seen:
+                seen.add(h)
+                out.append((int(f), Divide(pixels=line, persistence=per, kind=kind,
+                                           spur=False)))
+    return out
+
+
+@dataclass(frozen=True, kw_only=True)
+class Morse:
+    """Every candidate from the state's own field (owner 2026-11-26 and 2026-11-29: BACKLOG "Shock
+    Reblock scored with the metric's own roads", second arm;
+    `morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>`):
+    the lines of u's Morse-Smale complex, persistence-simplified at `tau` (relative to each face's
+    largest u, as Divides'), per face of at least `face_m2` (`morse_lines`): up from the network
+    to a peak at least `spur_m` away, a spur to its hotspot (no upper bound: Spur's window gone);
+    through a saddle, down to the network on both sides at least `ear_m` apart, a loop (from a
+    loaded tip, its continuation); with `through_peaks` (`lsp`; `ls` saddles alone) through a
+    peak too, the spur carried on down the far side (`morse_lines`: the saddles' loops run out
+    with the peaks; on 41785 `ls` stops short of D 0.91, at 0.33 under K4 and 0.45 under K2s2l).
+    Current lines, so a corridor along one gains (kappa - 1) sigma (grad u . t)^2 to first order
+    (RoadWorld's first order, at the state's conducting field). Near-duplicates dropped
+    (`_distinct`); in each kind (spurs, loops) the `pairs` with the most first-order gain per
+    metre costed (Divides' measure), as SpurAndLoop's two pools, for a Screen that keeps places
+    per kind (Kinds). No router: a line crosses buildings where u does and pays their
+    displacement in its cost."""
+    tau: float
+    pairs: int
+    face_m2: float
+    ear_m: float
+    spur_m: float
+    through_peaks: bool
+
+    def __post_init__(self) -> None:
+        if not 0 < self.tau < 1:
+            raise ValueError(f"{self}: 0 < tau < 1")
+
+    @property
+    def name(self) -> str:
+        return (f"morse.p{self.tau:g}.f{self.face_m2:g}.e{self.ear_m:g}.s{self.spur_m:g}"
+                f".{'lsp' if self.through_peaks else 'ls'}")
+
+    def offers(self, e: EarWorld, faces: Face, gain: F64) -> list[Offer]:
+        """Every face's distinct lines, spurs and loops apart, each the most first-order gain
+        per metre first."""
+        g, ra = e.g, e.ra
+        pf = np.where(ra.tri >= 0, faces.lab[np.maximum(ra.tri, 0)], -1)
+        gp = np.bincount(_pix_of(ra, g.cen), weights=gain, minlength=len(pf))
+        lines = morse_lines(e.u_pix, pf, e.sinks(), ra.shape, ra.xy,
+                            faces=np.flatnonzero(faces.area >= self.face_m2), tau=self.tau,
+                            ear_m=self.ear_m, spur_m=self.spur_m,
+                            through_peaks=self.through_peaks)
+        out: list[Offer] = []
+        for spur in (True, False):
+            for f in sorted({f for f, d in lines if d.spur == spur}):
+                ds = sorted((d for g_, d in lines if g_ == f and d.spur == spur),
+                            key=lambda d: -d.persistence)
+                out += [Offer(face=f, divide=d, per_m=_per_m(d, ra.xy, gp))
+                        for d in _distinct(ds, ra.xy)]
+        out.sort(key=lambda o: -o.per_m)
         return out
+
+    def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
+             scale: float) -> list[Ear]:
+        offers = self.offers(e, faces, gain)
+        return costed(e, [o for o in offers if o.divide.spur][:self.pairs]
+                      + [o for o in offers if not o.divide.spur][:self.pairs], gain, cost=cost)
 
 
 def _pix_of(ra: Raster, xy: F64) -> I64:
@@ -3018,7 +3323,9 @@ class Plan:
                          r"\.f(?P<pf>[0-9.]+)\.e(?P<pe>[0-9.]+)"
                          r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+)(?P<both>\+loop)?)"
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
-                         r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
+                         r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+)"
+                         r"|morse\.p(?P<mt>[0-9.]+)\.f(?P<mf>[0-9.]+)\.e(?P<me>[0-9.]+)"
+                         r"\.s(?P<ms>[0-9.]+)\.(?P<ml>lsp|ls))"
                          r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
                          r"\.M(?P<pairs>[0-9]+)"
@@ -3028,7 +3335,8 @@ class Plan:
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
-                             ".f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>"
+                             ".f<face_m2>.e<ear_m>|morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>.<ls|lsp>>"
+                             ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
         cands: Candidates
         if m["bld"] is not None:
@@ -3043,9 +3351,13 @@ class Plan:
             cands = Paths(router=router_of(m["router"], bld=bld), bld=bld,
                           pairs=int(m["pairs"]), face_m2=float(m["pf"]),
                           ear_m=float(m["pe"]), ends=ends, attract=att)
-        else:
+        elif m["tau"] is not None:
             cands = Divides(tau=float(m["tau"]), pairs=int(m["pairs"]), face_m2=float(m["df"]),
                             ear_m=float(m["de"]))
+        else:
+            cands = Morse(tau=float(m["mt"]), pairs=int(m["pairs"]), face_m2=float(m["mf"]),
+                          ear_m=float(m["me"]), spur_m=float(m["ms"]),
+                          through_peaks=m["ml"] == "lsp")
         world: World
         if m["road"] is not None:
             world = RoadWorld(road=gr.Road(kappa=float(m["road"])))
@@ -3567,6 +3879,9 @@ FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (t
                        # openness is 1e-4: P is linear in it only well below; 41785, 2 ears: rel
                        # 2.1e-2 at 1e-4, 2.7e-3 at 1e-5, 2.8e-4 at 1e-6, 3e-5 at 1e-7)
 TOL_ROADFIRST = 2e-3   # roadfirst: |first order - finite difference| over the finite difference
+CHECK_MORSE = "ears.morse.p0.05.f2000.e30.s10.lsp.k10.n2s0.1.M8.K2s2l.D1"
+MORSE_EARS = 2         # morse: ears built before the lines are judged on the block (19570: 4
+                       # leave faces under 5500 m^2, whose saddles' ends lie within 30 m)
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
 
 
@@ -4134,7 +4449,7 @@ def names(fault: str | None) -> None:
         raise SystemExit("names' fault: keep")
     ok = True
     specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS,
-             CHECK_ROAD]
+             CHECK_ROAD, CHECK_MORSE]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4491,6 +4806,115 @@ class _Toward:
         return kt, b, None
 
 
+def _monotone(u: F64, d: Divide, sink: B) -> bool:
+    """Whether a line rises strictly from its first pixel (a sink) to its apex (its last, for a
+    spur) and, a loop, falls strictly from there to a sink."""
+    v = u[d.pixels]
+    top = len(v) - 1 if d.spur else int(np.argmax(v))
+    return bool(sink[d.pixels[0]] and (d.spur or sink[d.pixels[-1]])
+                and np.all(np.diff(v[:top + 1]) > 0) and np.all(np.diff(v[top:]) < 0))
+
+
+def _steepest(u: F64, d: Divide, sink: B, lab: I64, f: int, shape: tuple[int, int]) -> bool:
+    """Whether a line is u's: it rises strictly to its apex and falls strictly from it
+    (`_monotone`), a spur's apex is a peak (no walkable 8-neighbour higher), and every step down
+    goes to the walkable 8-neighbour (in face `f`, or a sink) with the largest drop per metre,
+    until a sink (`_descent`'s rule, here in numpy); a loop's first step each way from its saddle
+    is its own descending direction's (`_lower_runs`), not the steepest of all."""
+    if not _monotone(u, d, sink):
+        return False
+    nx, ny = shape
+    px = d.pixels
+    top = len(px) - 1 if d.spur else int(np.argmax(u[px]))
+
+    def around(p: int) -> tuple[I64, F64]:
+        i, j = p // ny, p % ny
+        ii, jj = i + _RING[:, 0], j + _RING[:, 1]
+        inb = (ii >= 0) & (jj >= 0) & (ii < nx) & (jj < ny)
+        q = (ii * ny + jj)[inb]
+        w = sink[q] | (lab[q] == f)
+        return q[w], ((u[p] - u[q]) / np.hypot(*_RING[inb].T.astype(np.float64)))[w]
+
+    if d.spur and (around(int(px[top]))[1] < 0).any():
+        return False
+    for down in (px[top:], px[:top + 1][::-1]):
+        down = down if d.spur else down[1:]
+        for p, q in zip(down[:-1], down[1:], strict=True):
+            if sink[p]:
+                break
+            qs, sl = around(int(p))
+            if sl[qs == q].max(initial=-np.inf) < sl.max():
+                return False
+    return True
+
+
+def _morse_known(fault: str | None) -> bool:
+    """morse's first part: two hills of heights 1 and 0.9 (sigma 9 pixels) 40 pixels apart on an
+    81 x 51 raster whose border is the network."""
+    nx, ny = 81, 51
+    i, j = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+    hills = ((20, 25, 1.0), (60, 25, 0.9))
+    u = sum(a * np.exp(-((i - ci) ** 2 + (j - cj) ** 2) / (2 * 9.0 ** 2)) for ci, cj, a in hills)
+    u = np.asarray(u, dtype=np.float64).ravel()
+    sink = ((i == 0) | (j == 0) | (i == nx - 1) | (j == ny - 1)).ravel()
+    lab = np.zeros(nx * ny, dtype=np.int64)
+    xy = np.column_stack([(i.ravel() + 0.5) * PIX, (j.ravel() + 0.5) * PIX])
+    lines = [d for _, d in morse_lines(u, lab, sink, (nx, ny), xy, faces=np.array([0]),
+                                       tau=0.05, ear_m=30.0, spur_m=10.0, through_peaks=False)]
+    if fault == "no-saddles":
+        lines = [d for d in lines if d.spur]
+    tops = sorted(int(d.pixels[-1]) for d in lines if d.spur)
+    want = sorted(ci * ny + cj for ci, cj, _ in hills)
+    ridge = np.arange(20, 61) * ny + 25
+    saddle = int(ridge[np.argmin(u[ridge])])
+    loops = [d for d in lines if not d.spur]
+    walls = [(d.pixels[0] % ny, d.pixels[-1] % ny) for d in loops]
+    ok_loop = (len(loops) == 1 and int(loops[0].pixels[np.argmax(u[loops[0].pixels])]) == saddle
+               and sorted(walls[0]) == [0, ny - 1])
+    mono = all(_monotone(u, d, sink) for d in lines)
+    ok = tops == want and ok_loop and mono
+    print(f"  known field: spurs to {tops} (want {want}), loops {len(loops)} through "
+          f"{[int(d.pixels[np.argmax(u[d.pixels])]) for d in loops]} (want [{saddle}]) to walls "
+          f"{walls}, monotone {mono} -> {'ok' if ok else 'WRONG'}")
+    return ok
+
+
+def _morse_block(bid: str, fault: str | None) -> bool:
+    """morse's second part, on the block (CHECK_MORSE's world)."""
+    plan = Plan.of(CHECK_MORSE)
+    assert isinstance(plan.candidates, Morse)
+    mo = plan.candidates
+    e = _short(bid, MORSE_EARS, spec=CHECK_MORSE)
+    g, ra = e.g, e.ra
+    on = g.step >= 0
+    u, _ = g.solve(g.state(on))
+    if fault == "grounded-field":
+        gl = gr.Growth(g.m, contrast=gr.GroundedLeak(h=0.25))
+        e.set_u(gl.solve(gl.state(on))[0])
+    else:
+        e.set_u(u)
+    faces = e.faces()
+    pf = np.where(ra.tri >= 0, faces.lab[np.maximum(ra.tri, 0)], -1)
+    sink = e.sinks()
+    found = morse_lines(e.u_pix, pf, sink, ra.shape, ra.xy,
+                        faces=np.flatnonzero(faces.area >= mo.face_m2), tau=mo.tau,
+                        ear_m=mo.ear_m, spur_m=mo.spur_m, through_peaks=mo.through_peaks)
+    lines = [d for _, d in found]
+    e.set_u(u)                                     # the conducting field judges them
+    bad = [d for f, d in found if not _steepest(e.u_pix, d, sink, pf, f, ra.shape)]
+    rows = pd.read_parquet(gr.OUT / bid / f"check.{plan.name}" / "picks.parquet")
+    tips = rows.loc[rows.spur, ["bx", "by"]].to_numpy()
+    cont = sum(1 for d in lines if not d.spur and len(tips) and
+               min(float(np.hypot(*(tips - ra.xy[d.pixels[k]]).T).min()) for k in (0, -1))
+               <= 2 * PIX)
+    ok = not bad and any(d.spur for d in lines) and any(not d.spur for d in lines)
+    print(f"  {bid} after {MORSE_EARS} ears ({int(rows.spur.sum())} spurs): "
+          f"{sum(d.spur for d in lines)} spurs, {sum(not d.spur for d in lines)} loops "
+          f"({cont} from a built spur's tip), {len(bad)} not the conducting u's steepest lines "
+          f"-> {'ok' if ok else 'WRONG'}")
+    return ok
+
+
 def _short(bid: str, n: int, *, spec: str) -> EarWorld:
     """A world with `n` ears built by the check plan `spec` (in its World's contrast)."""
     plan = Plan.of(spec)
@@ -4761,6 +5185,12 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         ok = worst <= TOL_ROADFIRST
         print(f"roadfirst {bid} {fault or 'none'}: worst rel {worst:.2e} (tol {TOL_ROADFIRST:g}) "
               f"-> {'PASS' if ok else 'FAIL'}")
+    elif verb == "morse":
+        if fault not in (None, "no-saddles", "grounded-field"):
+            raise SystemExit("morse's faults: no-saddles|grounded-field")
+        ok = _morse_known(fault)
+        ok &= _morse_block(bid, fault)
+        print(f"morse {bid} {fault or 'none'}: -> {'PASS' if ok else 'FAIL'}")
     elif verb == "offer":
         if fault not in (None, "persistence"):
             raise SystemExit("offer's fault: persistence")
@@ -4778,7 +5208,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         if fault == "persistence":                 # rev 1's order: relative persistence
             every = sorted(every, key=lambda o: -o.divide.persistence)
         best = [0.0, 0.0]                          # splitting first order per cost: costed, all
-        for k, q in enumerate(Divides.costed(e, every, gain, cost=plan.cost)):
+        for k, q in enumerate(costed(e, every, gain, cost=plan.cost)):
             g.step[q.tris] = 0
             split = e.faces().n > fc.n
             g.step[q.tris] = -1
