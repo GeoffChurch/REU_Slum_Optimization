@@ -95,9 +95,9 @@ so the first order too is the conducting one (growth.Road.gains at the state's o
 solve is the judged P: no grounded solve), for each source's pick and the exact stage's order; the
 grounded first order hardly orders the conducting exact gain (NOTES). Its ears are built and
 costed as in the others. Its exact gains are taken by an Exact Strategy (`lu` Direct: each ear
-factored anew; `pcg<tol>c<cap>` Pcg: conjugate gradients preconditioned by the state's own
-factorization, exact to tol relative by a bound CG carries, an ear past cap iterations factored
-anew; NOTES 2026-12-02).
+factored anew; `pcg<tol>p<probe>c<cap>` Pcg: conjugate gradients preconditioned by the state's
+own factorization, exact to tol relative by a bound CG carries, an ear whose bound is not below
+its gain after probe iterations, or past cap, factored anew; NOTES 2026-12-02).
 
 Candidates from the field itself (Morse, the lines of u's persistence-simplified Morse-Smale
 complex, on all ground or on open ground with the footprints walls; owner 2026-11-29 and
@@ -114,10 +114,10 @@ road screen's paths at every D: deleted (NOTES 2026-12-02).
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
 .<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>
-.<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>c<cap>>>.n<nu>s<price>.M<pairs>
+.<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>p<probe>c<cap>>>.n<nu>s<price>.M<pairs>
 .<K<exact>|K<spurs>s<loops>l>.D<D>
 (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World, `lu` Direct,
-`pcg<tol>c<cap>` Pcg: Exact; `K<exact>` Top,
+`pcg<tol>p<probe>c<cap>` Pcg: Exact; `K<exact>` Top,
 `K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split, an ear's ends at least ear_m
 apart, a spur's end min_m to max_m from its start, <router> grid8|pulled|theta|eikonal|visibility
 (Router; visibility at b0 only, eikonal not at binf), <bld> a number or inf (the limit,
@@ -2940,7 +2940,7 @@ class Direct:
 
 @dataclass(frozen=True, kw_only=True)
 class Pcg:
-    """`pcg<tol>c<cap>`: conjugate gradients on the after-system A', preconditioned by the
+    """`pcg<tol>p<probe>c<cap>`: conjugate gradients on the after-system A', preconditioned by the
     state's own factorization M (of A, gap_factor.Factor.precondition) and started from its
     field u (NOTES 2026-12-02). A corridor only raises conductances, so A' >= A = M, and the
     energy left after step k, P' - P_k = r_k A'^-1 r_k, is at most r_k M^-1 r_k = r_k . z_k, a
@@ -2948,23 +2948,26 @@ class Pcg:
     corridor's energy at the state's field, then G_{k+1} = G_k - alpha_k r_k . z_k) is within
     r_k . z_k above the true gain, and the iteration stops once r_k . z_k <= tol (G_k - r_k .
     z_k), the gain then exact to `tol` relative. A' - M has the corridor's rank, so CG's count
-    is small where the corridor is (9 -- 11 iterations on 5810 at 115 ears, corridors of 16 --
-    234 cells, 90 on one of 703) and large where it is not (160 -- 750 on 41785, corridors of
-    1,300 -- 24,000 triangles, each factored anew in 1.4 s): past `cap` iterations (each about
-    a solve) the ear is factored anew (Direct), as it is where its unknowns differ from the
-    state's. Which pays is the block's (Direct on 41785, Pcg on 5810), so both are kept; cap
-    (about a factorization's cost in solves) changes which exact way a gain is taken, so it is
-    in the name with tol."""
+    is small where the corridor is (7 -- 12 iterations on 5810's corridors of 4 -- 203
+    triangles) and large where it is not (88 -- 120+ on 5810's of 347 -- 6,800, 160 -- 750 on
+    41785's of 1,300 -- 24,000, each factored anew there in 1.4 s). The two are told apart early:
+    after `probe` iterations an easy ear's bound is already below its gain (r . z <= G - r . z;
+    at 3, 7e-2 of it at most on 5810) and a hard one's is 10 -- 10^4 times it, so an ear whose
+    bound is not is factored anew (Direct), as is one past `cap` iterations (each about a
+    solve) and one whose unknowns differ from the state's. Which pays is the block's (Direct on
+    41785, Pcg on 5810), so both are kept; probe and cap change which exact way a gain is
+    taken, so they are in the name with tol."""
     tol: float
+    probe: int
     cap: int
 
     def __post_init__(self) -> None:
-        if not 0 < self.tol < 1 or self.cap < 1:
-            raise ValueError(f"{self}: a tolerance in (0, 1) and a cap of at least 1")
+        if not 0 < self.tol < 1 or self.probe < 1 or self.cap < 1:
+            raise ValueError(f"{self}: a tolerance in (0, 1), a probe and a cap of at least 1")
 
     @property
     def name(self) -> str:
-        return f"pcg{self.tol:g}c{self.cap}"
+        return f"pcg{self.tol:g}p{self.probe}c{self.cap}"
 
     def gain(self, e: EarWorld, road: gr.Road, on2: B, *, st: gcl.State, u: F64,
              P: float) -> Taken:
@@ -2984,7 +2987,7 @@ class Pcg:
         for k in range(self.cap + 1):
             if rz <= self.tol * (G - rz):
                 return Taken(gain=G, its=k)
-            if k == self.cap:
+            if k == self.cap or (k == self.probe and rz > G - rz):
                 break
             q = (A2 @ d) * unk
             alpha = rz / float(d @ q)
@@ -3138,7 +3141,8 @@ class Plan:
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
                          r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+)"
-                         r"\.(?:(?P<lu>lu)|pcg(?P<tol>[0-9.e-]+)c(?P<cap>[0-9]+)))"
+                         r"\.(?:(?P<lu>lu)"
+                         r"|pcg(?P<tol>[0-9.e-]+)p(?P<probe>[0-9]+)c(?P<cap>[0-9]+)))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
                          r"\.M(?P<pairs>[0-9]+)"
                          r"\.K(?:(?P<exact>[0-9]+)|(?P<ks>[0-9]+)s(?P<kl>[0-9]+)l)"
@@ -3148,7 +3152,7 @@ class Plan:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
                              ".f<face_m2>.e<ear_m>>"
-                             ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>c<cap>>>"
+                             ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>p<probe>c<cap>>>"
                              ".n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
         cands: Candidates
@@ -3170,7 +3174,8 @@ class Plan:
         world: World
         if m["road"] is not None:
             exact: Exact = (Direct() if m["lu"] is not None else
-                            Pcg(tol=float(m["tol"]), cap=int(m["cap"])))
+                            Pcg(tol=float(m["tol"]), probe=int(m["probe"]),
+                                cap=int(m["cap"])))
             world = RoadWorld(road=gr.Road(kappa=float(m["road"])), exact=exact)
         elif m["kappa"] is None:
             world = Grounded(contrast=gr.GroundedLeak(h=float(m["h"])))
@@ -3691,7 +3696,7 @@ FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (t
                        # 2.1e-2 at 1e-4, 2.7e-3 at 1e-5, 2.8e-4 at 1e-6, 3e-5 at 1e-7)
 TOL_ROADFIRST = 2e-3   # roadfirst: |first order - finite difference| over the finite difference
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
-CHECK_EXACT = ("ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.pcg1e-07c1000.n2s0.1.M8"
+CHECK_EXACT = ("ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.pcg1e-07p1000c1000.n2s0.1.M8"
                ".K2s2l.D1")
 EXACT_STATES = 4       # exact: states whose rescored ears are compared (the best built
                        # between)
