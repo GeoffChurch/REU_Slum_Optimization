@@ -11630,3 +11630,43 @@ solve is now the whole block's conducting factorization, about 60 s, beside the 
 finite-kappa normal weight (1 - 1/kappa) in the first order; a cheaper exact stage (low-rank
 corridor update), which matters more now that each step is all whole-block solves; and 5810 with K4,
 not run.
+
+### The road screen with K4 on 5810; Morse candidates on 41785 (2026-12-02)
+
+5810 under the road screen with K4 in place of K2s2l (cluster run r4-ears5810 on orion at
+863e6a06): RUNTIME L_P .624 / .740 / .782 at D 0.05 / 0.10 / 0.15, against K2s2l's .613 / .729 /
+.778, so K4 is ahead by 0.011 / 0.011 / 0.004. It builds 579 ears (87 loops) to K2s2l's 230
+(138), and its dead-end share stays at .34 / .30 / .27 where K2s2l's falls to .04. Its network
+is 16.7 km at D 0.15 against 17.5. It took 43:49 h against 17:05 (19.3 GB). The probe (280 s a
+step) projected 18 h at K2s2l's ear count, and the run built 2.5x that, so the time gate let
+through a run 1.2x over it. Both configurations still trail the kappa-10 growth
+(gr.k10.att.greedy...D0.15.v2, from the 5810 page's data: .572 / .806 / .865 at D .051 / .100 /
+.151) above D 0.05: by 0.066 / 0.083 for K4, though they lead it at 0.05 by about 0.05.
+
+Morse (6154a141), the BACKLOG's second arm: candidates from the conducting field's
+persistence-simplified Morse-Smale complex in place of a router (spurs up to peaks; loops through
+saddles, `ls`, or saddles and peaks, `lsp`), under the road world, first order and Kinds. On 41785
+(f100, D0.91) every variant runs out of lines before the budget, and each trails the road-screen
+paths at every D it reaches:
+
+    41785 (local)              RUNTIME L_P at D       km at D               dead-end share  stops at
+                               0.10  0.20  0.40       0.10  0.20  0.40      0.10 0.20 0.40
+    paths, road screen K4      .675  .873  .944       .22   .49  1.06       .48  .43  .21    -
+    paths, road screen K2s2l   .680  .858  .945       .25   .48  1.08       .32  .51  .18    -
+    loop                       .659  .851  .949       .27   .56  1.15        0    0    0     -
+    Detour dt0.1               .691  .835  .930       .28   .56  1.10       .24  .06  .04    -
+    morse p0.05 ls K4          .611  .739   -         .18   .40   -        1.00  .53   -     D .33
+    morse p0.05 ls K2s2l       .570  .811  .912       .20   .47  1.01       .58  .42  .17    D .45
+    morse p0.05 lsp K2s2l      .571  .811  .910       .21   .46  1.08       .14  .24  .07    D .44
+    morse p0.01 lsp K2s2l      .601  .806  .926       .18   .44  1.02       .46  .18  .03    D .63
+
+Why the lines run out: the conducting field's persistent peaks are building interiors (the homes
+are the sources, and the eps world's openness in a footprint holds u high inside). A spur reaches
+one, and it stays a peak a few metres from the tip, so the next spur to it is under spur_m and the
+descents from it on every side land within about 10 m of each other. A face bounded by the
+network is a disk, with one saddle fewer than peaks, so once one persistent peak is left there is
+no saddle and no loop. Per step Morse took 13 -- 15 s against paths' 8.5 (two processes; fewer
+candidates are costed, but the exact solves dominate). What could move it: the complex on open
+ground only (footprints as walls, so the peaks are the hottest doors; on 41785 that gives 10 -- 30
+peaks but almost no saddles at tau 0.05 -- 0.01, untried as a run), or Morse lines as a third pool
+beside paths' two rather than in their place.
