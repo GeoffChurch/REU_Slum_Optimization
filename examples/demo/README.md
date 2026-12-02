@@ -18,7 +18,7 @@ It then sets our method beside the original topology algorithm on block `ZAF.9.3
 - `topology_port`: how our port of topology's run times compare with the original algorithm's.
 
 `buildout_ZAF.9.3.1_1_5810.json` and `buildout_ZAF.9.3.1_1_41785.json` are the two build-outs the page's slider widgets fetch.
-Each holds the budgets and, per method, what it shows at each budget and the file name of its escape-time sprite sheet, which sits in this directory.
+Each holds the budgets and, per method, what it shows at each budget and the file names of its escape-time plates, one image per frame, which sit in this directory.
 
 `web/src/demo.d.ts` is generated from the same dataclasses, so a renamed field is a TypeScript error.
 

@@ -107,14 +107,16 @@ def test_the_audit_passes_a_versioned_site_and_names_every_fault(tmp_path: Path)
 
 def _data_site(tmp_path: Path) -> Path:
     """A built site as the Demo's: a page whose build-out widget fetches a bundle, which names the
-    sprite sheet beside it, and a figure image with its lightbox link."""
+    plate images beside it, and a figure image with its lightbox link."""
     site = tmp_path / "site"
     (site / "assets" / "demo").mkdir(parents=True)
     (site / "demo").mkdir()
-    (site / "assets" / "demo" / "sheet.webp").write_bytes(b"pixels")
+    (site / "assets" / "demo" / "frame_00.webp").write_bytes(b"pixels 0")
+    (site / "assets" / "demo" / "frame_01.webp").write_bytes(b"pixels 1")
     (site / "assets" / "demo" / "plate.png").write_bytes(b"png")
     (site / "assets" / "demo" / "buildout.json").write_text(
-        json.dumps({"series": [{"sheet": {"file": "sheet.webp"}, "label": "Our method"}]}),
+        json.dumps({"series": [{"plates": {"files": ["frame_00.webp", "frame_01.webp"]},
+                                "label": "Our method"}]}),
         encoding="utf-8")
     (site / "assets" / "demo" / "index.json").write_text(
         json.dumps({"buildout": "buildout.json", "note": "a sentence, not a file"}),
@@ -133,8 +135,9 @@ def test_every_fetched_asset_is_versioned_and_bundles_version_what_they_name(
     cb.version_data(site, BASE)
     demo = site / "assets" / "demo"
     bundle = json.loads((demo / "buildout.json").read_text(encoding="utf-8"))
-    sheet = bundle["series"][0]["sheet"]["file"]
-    assert sheet == f"sheet.webp?v={cb._digest(demo / 'sheet.webp')}"
+    assert bundle["series"][0]["plates"]["files"] == [
+        f"{f}?v={cb._digest(demo / f)}" for f in ("frame_00.webp", "frame_01.webp")]
+    assert bundle["series"][0]["label"] == "Our method"
     # A bundle named by another is versioned after its own rewrite: its final bytes.
     index = json.loads((demo / "index.json").read_text(encoding="utf-8"))
     assert index["buildout"] == f"buildout.json?v={cb._digest(demo / 'buildout.json')}"
@@ -159,14 +162,14 @@ def test_the_audit_fails_an_unversioned_bundle_or_name(tmp_path: Path) -> None:
                     encoding="utf-8")
     problems = cb.audit_data(site, BASE)
     assert problems and "data-bundle=../assets/demo/buildout.json is not versioned" in problems[0]
-    # A sheet the bundle names plainly, and a reference through an attribute the rewrite does not
+    # A plate the bundle names plainly, and a reference through an attribute the rewrite does not
     # know, fail too.
     cb.version_data(site, BASE)
     demo = site / "assets" / "demo"
     (demo / "buildout.json").write_text(
-        json.dumps({"series": [{"sheet": {"file": "sheet.webp"}}]}), encoding="utf-8")
+        json.dumps({"series": [{"plates": {"files": ["frame_00.webp"]}}]}), encoding="utf-8")
     page.write_text(page.read_text(encoding="utf-8")
                     + '<div data-poster="../assets/demo/plate.png"></div>', encoding="utf-8")
     problems = cb.audit_data(site, BASE)
-    assert any("buildout.json: sheet.webp is not versioned" in p for p in problems)
+    assert any("buildout.json: frame_00.webp is not versioned" in p for p in problems)
     assert any("data-poster=../assets/demo/plate.png" in p for p in problems)

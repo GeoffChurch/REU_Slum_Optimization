@@ -40,12 +40,27 @@
   {
    "method": "Shock Reblock",
    "label": "Our method: Shock Reblock",
-   "sheet": {
-    "file": "loop_ZAF.9.3.1_1_41785.webp",
+   "plates": {
     "width": 600,
-    "frame_height": 801,
-    "frames": 16,
-    "columns": 1
+    "height": 801,
+    "files": [
+     "loop_ZAF.9.3.1_1_41785_00.webp",
+     "loop_ZAF.9.3.1_1_41785_01.webp",
+     "loop_ZAF.9.3.1_1_41785_02.webp",
+     "loop_ZAF.9.3.1_1_41785_03.webp",
+     "loop_ZAF.9.3.1_1_41785_04.webp",
+     "loop_ZAF.9.3.1_1_41785_05.webp",
+     "loop_ZAF.9.3.1_1_41785_06.webp",
+     "loop_ZAF.9.3.1_1_41785_07.webp",
+     "loop_ZAF.9.3.1_1_41785_08.webp",
+     "loop_ZAF.9.3.1_1_41785_09.webp",
+     "loop_ZAF.9.3.1_1_41785_10.webp",
+     "loop_ZAF.9.3.1_1_41785_11.webp",
+     "loop_ZAF.9.3.1_1_41785_12.webp",
+     "loop_ZAF.9.3.1_1_41785_13.webp",
+     "loop_ZAF.9.3.1_1_41785_14.webp",
+     "loop_ZAF.9.3.1_1_41785_15.webp"
+    ]
    },
    "run": {
     "kind": "recorded",
@@ -60,7 +75,7 @@
       "road_km": 0.0,
       "permeability": 0.0,
       "seconds": 0.0,
-      "row": 0
+      "frame": 0
      }
     },
     {
@@ -70,7 +85,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -80,7 +95,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -90,7 +105,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -100,7 +115,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -110,7 +125,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -120,7 +135,7 @@
       "road_km": 0.18,
       "permeability": 0.5217,
       "seconds": 11.0,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -130,7 +145,7 @@
       "road_km": 0.295,
       "permeability": 0.6977,
       "seconds": 17.6,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -140,7 +155,7 @@
       "road_km": 0.295,
       "permeability": 0.6977,
       "seconds": 17.6,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -150,7 +165,7 @@
       "road_km": 0.295,
       "permeability": 0.6977,
       "seconds": 17.6,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -160,7 +175,7 @@
       "road_km": 0.295,
       "permeability": 0.6977,
       "seconds": 17.6,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -170,7 +185,7 @@
       "road_km": 0.295,
       "permeability": 0.6977,
       "seconds": 17.6,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -180,7 +195,7 @@
       "road_km": 0.399,
       "permeability": 0.7757,
       "seconds": 21.7,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -190,7 +205,7 @@
       "road_km": 0.399,
       "permeability": 0.7757,
       "seconds": 21.7,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -200,7 +215,7 @@
       "road_km": 0.399,
       "permeability": 0.7757,
       "seconds": 21.7,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -210,7 +225,7 @@
       "road_km": 0.399,
       "permeability": 0.7757,
       "seconds": 21.7,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -220,7 +235,7 @@
       "road_km": 0.588,
       "permeability": 0.8651,
       "seconds": 29.6,
-      "row": 4
+      "frame": 4
      }
     },
     {
@@ -230,7 +245,7 @@
       "road_km": 0.736,
       "permeability": 0.9048,
       "seconds": 36.3,
-      "row": 5
+      "frame": 5
      }
     },
     {
@@ -240,7 +255,7 @@
       "road_km": 0.879,
       "permeability": 0.9296,
       "seconds": 45.4,
-      "row": 6
+      "frame": 6
      }
     },
     {
@@ -250,7 +265,7 @@
       "road_km": 1.045,
       "permeability": 0.9403,
       "seconds": 54.4,
-      "row": 7
+      "frame": 7
      }
     },
     {
@@ -260,7 +275,7 @@
       "road_km": 1.188,
       "permeability": 0.9518,
       "seconds": 62.3,
-      "row": 8
+      "frame": 8
      }
     },
     {
@@ -270,7 +285,7 @@
       "road_km": 1.319,
       "permeability": 0.9589,
       "seconds": 70.4,
-      "row": 9
+      "frame": 9
      }
     },
     {
@@ -280,7 +295,7 @@
       "road_km": 1.475,
       "permeability": 0.9652,
       "seconds": 81.7,
-      "row": 10
+      "frame": 10
      }
     },
     {
@@ -290,7 +305,7 @@
       "road_km": 1.645,
       "permeability": 0.9692,
       "seconds": 92.7,
-      "row": 11
+      "frame": 11
      }
     },
     {
@@ -300,7 +315,7 @@
       "road_km": 1.839,
       "permeability": 0.974,
       "seconds": 104.1,
-      "row": 12
+      "frame": 12
      }
     },
     {
@@ -310,7 +325,7 @@
       "road_km": 2.013,
       "permeability": 0.9761,
       "seconds": 115.7,
-      "row": 13
+      "frame": 13
      }
     },
     {
@@ -320,7 +335,7 @@
       "road_km": 2.162,
       "permeability": 0.9787,
       "seconds": 124.0,
-      "row": 14
+      "frame": 14
      }
     },
     {
@@ -330,7 +345,7 @@
       "road_km": 2.289,
       "permeability": 0.9797,
       "seconds": 134.0,
-      "row": 15
+      "frame": 15
      },
      "why": "no road left that would split a sub-block"
     },
@@ -341,7 +356,7 @@
       "road_km": 2.289,
       "permeability": 0.9797,
       "seconds": 134.0,
-      "row": 15
+      "frame": 15
      },
      "why": "no road left that would split a sub-block"
     },
@@ -352,7 +367,7 @@
       "road_km": 2.289,
       "permeability": 0.9797,
       "seconds": 134.0,
-      "row": 15
+      "frame": 15
      },
      "why": "no road left that would split a sub-block"
     },
@@ -363,7 +378,7 @@
       "road_km": 2.289,
       "permeability": 0.9797,
       "seconds": 134.0,
-      "row": 15
+      "frame": 15
      },
      "why": "no road left that would split a sub-block"
     },
@@ -374,7 +389,7 @@
       "road_km": 2.289,
       "permeability": 0.9797,
       "seconds": 134.0,
-      "row": 15
+      "frame": 15
      },
      "why": "no road left that would split a sub-block"
     }
@@ -383,12 +398,43 @@
   {
    "method": "topology",
    "label": "Earlier method: topology (our optimized port)",
-   "sheet": {
-    "file": "topology_ZAF.9.3.1_1_41785.webp",
+   "plates": {
     "width": 600,
-    "frame_height": 801,
-    "frames": 32,
-    "columns": 2
+    "height": 801,
+    "files": [
+     "topology_ZAF.9.3.1_1_41785_00.webp",
+     "topology_ZAF.9.3.1_1_41785_01.webp",
+     "topology_ZAF.9.3.1_1_41785_02.webp",
+     "topology_ZAF.9.3.1_1_41785_03.webp",
+     "topology_ZAF.9.3.1_1_41785_04.webp",
+     "topology_ZAF.9.3.1_1_41785_05.webp",
+     "topology_ZAF.9.3.1_1_41785_06.webp",
+     "topology_ZAF.9.3.1_1_41785_07.webp",
+     "topology_ZAF.9.3.1_1_41785_08.webp",
+     "topology_ZAF.9.3.1_1_41785_09.webp",
+     "topology_ZAF.9.3.1_1_41785_10.webp",
+     "topology_ZAF.9.3.1_1_41785_11.webp",
+     "topology_ZAF.9.3.1_1_41785_12.webp",
+     "topology_ZAF.9.3.1_1_41785_13.webp",
+     "topology_ZAF.9.3.1_1_41785_14.webp",
+     "topology_ZAF.9.3.1_1_41785_15.webp",
+     "topology_ZAF.9.3.1_1_41785_16.webp",
+     "topology_ZAF.9.3.1_1_41785_17.webp",
+     "topology_ZAF.9.3.1_1_41785_18.webp",
+     "topology_ZAF.9.3.1_1_41785_19.webp",
+     "topology_ZAF.9.3.1_1_41785_20.webp",
+     "topology_ZAF.9.3.1_1_41785_21.webp",
+     "topology_ZAF.9.3.1_1_41785_22.webp",
+     "topology_ZAF.9.3.1_1_41785_23.webp",
+     "topology_ZAF.9.3.1_1_41785_24.webp",
+     "topology_ZAF.9.3.1_1_41785_25.webp",
+     "topology_ZAF.9.3.1_1_41785_26.webp",
+     "topology_ZAF.9.3.1_1_41785_27.webp",
+     "topology_ZAF.9.3.1_1_41785_28.webp",
+     "topology_ZAF.9.3.1_1_41785_29.webp",
+     "topology_ZAF.9.3.1_1_41785_30.webp",
+     "topology_ZAF.9.3.1_1_41785_31.webp"
+    ]
    },
    "run": {
     "kind": "measured",
@@ -414,7 +460,7 @@
       "road_km": 0.0,
       "permeability": 0.0,
       "seconds": 0.0,
-      "row": 0
+      "frame": 0
      }
     },
     {
@@ -424,7 +470,7 @@
       "road_km": 0.021,
       "permeability": 0.0018,
       "seconds": 2534.9,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -434,7 +480,7 @@
       "road_km": 0.039,
       "permeability": 0.0523,
       "seconds": 2534.9,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -444,7 +490,7 @@
       "road_km": 0.074,
       "permeability": 0.2035,
       "seconds": 2534.9,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -454,7 +500,7 @@
       "road_km": 0.102,
       "permeability": 0.2782,
       "seconds": 2534.9,
-      "row": 4
+      "frame": 4
      }
     },
     {
@@ -464,7 +510,7 @@
       "road_km": 0.118,
       "permeability": 0.2879,
       "seconds": 5674.2,
-      "row": 5
+      "frame": 5
      }
     },
     {
@@ -474,7 +520,7 @@
       "road_km": 0.13,
       "permeability": 0.2905,
       "seconds": 5674.2,
-      "row": 6
+      "frame": 6
      }
     },
     {
@@ -484,7 +530,7 @@
       "road_km": 0.149,
       "permeability": 0.4071,
       "seconds": 5674.2,
-      "row": 7
+      "frame": 7
      }
     },
     {
@@ -494,7 +540,7 @@
       "road_km": 0.172,
       "permeability": 0.495,
       "seconds": 5811.6,
-      "row": 8
+      "frame": 8
      }
     },
     {
@@ -504,7 +550,7 @@
       "road_km": 0.204,
       "permeability": 0.5525,
       "seconds": 5811.6,
-      "row": 9
+      "frame": 9
      }
     },
     {
@@ -514,7 +560,7 @@
       "road_km": 0.225,
       "permeability": 0.5744,
       "seconds": 5947.7,
-      "row": 10
+      "frame": 10
      }
     },
     {
@@ -524,7 +570,7 @@
       "road_km": 0.264,
       "permeability": 0.6027,
       "seconds": 6012.2,
-      "row": 11
+      "frame": 11
      }
     },
     {
@@ -534,7 +580,7 @@
       "road_km": 0.273,
       "permeability": 0.6242,
       "seconds": 6012.2,
-      "row": 12
+      "frame": 12
      }
     },
     {
@@ -544,7 +590,7 @@
       "road_km": 0.302,
       "permeability": 0.6429,
       "seconds": 6047.1,
-      "row": 13
+      "frame": 13
      }
     },
     {
@@ -554,7 +600,7 @@
       "road_km": 0.319,
       "permeability": 0.6455,
       "seconds": 6160.8,
-      "row": 14
+      "frame": 14
      }
     },
     {
@@ -564,7 +610,7 @@
       "road_km": 0.341,
       "permeability": 0.6646,
       "seconds": 6160.8,
-      "row": 15
+      "frame": 15
      }
     },
     {
@@ -574,7 +620,7 @@
       "road_km": 0.436,
       "permeability": 0.6928,
       "seconds": 6363.4,
-      "row": 16
+      "frame": 16
      }
     },
     {
@@ -584,7 +630,7 @@
       "road_km": 0.551,
       "permeability": 0.7114,
       "seconds": 6438.2,
-      "row": 17
+      "frame": 17
      }
     },
     {
@@ -594,7 +640,7 @@
       "road_km": 0.647,
       "permeability": 0.7957,
       "seconds": 6476.5,
-      "row": 18
+      "frame": 18
      }
     },
     {
@@ -604,7 +650,7 @@
       "road_km": 0.745,
       "permeability": 0.8003,
       "seconds": 6538.5,
-      "row": 19
+      "frame": 19
      }
     },
     {
@@ -614,7 +660,7 @@
       "road_km": 0.831,
       "permeability": 0.815,
       "seconds": 6571.0,
-      "row": 20
+      "frame": 20
      }
     },
     {
@@ -624,7 +670,7 @@
       "road_km": 0.931,
       "permeability": 0.8444,
       "seconds": 6594.9,
-      "row": 21
+      "frame": 21
      }
     },
     {
@@ -634,7 +680,7 @@
       "road_km": 1.068,
       "permeability": 0.8644,
       "seconds": 6606.3,
-      "row": 22
+      "frame": 22
      }
     },
     {
@@ -644,7 +690,7 @@
       "road_km": 1.16,
       "permeability": 0.8721,
       "seconds": 6721.7,
-      "row": 23
+      "frame": 23
      }
     },
     {
@@ -654,7 +700,7 @@
       "road_km": 1.236,
       "permeability": 0.8889,
       "seconds": 6737.3,
-      "row": 24
+      "frame": 24
      }
     },
     {
@@ -664,7 +710,7 @@
       "road_km": 1.332,
       "permeability": 0.8982,
       "seconds": 6755.2,
-      "row": 25
+      "frame": 25
      }
     },
     {
@@ -674,7 +720,7 @@
       "road_km": 1.431,
       "permeability": 0.9057,
       "seconds": 6773.3,
-      "row": 26
+      "frame": 26
      }
     },
     {
@@ -684,7 +730,7 @@
       "road_km": 1.531,
       "permeability": 0.916,
       "seconds": 6787.9,
-      "row": 27
+      "frame": 27
      }
     },
     {
@@ -694,7 +740,7 @@
       "road_km": 1.65,
       "permeability": 0.9219,
       "seconds": 6798.0,
-      "row": 28
+      "frame": 28
      }
     },
     {
@@ -704,7 +750,7 @@
       "road_km": 1.771,
       "permeability": 0.9275,
       "seconds": 6809.4,
-      "row": 29
+      "frame": 29
      }
     },
     {
@@ -714,7 +760,7 @@
       "road_km": 1.908,
       "permeability": 0.9339,
       "seconds": 6818.2,
-      "row": 30
+      "frame": 30
      }
     },
     {
@@ -724,7 +770,7 @@
       "road_km": 1.918,
       "permeability": 0.9348,
       "seconds": 6818.3,
-      "row": 31
+      "frame": 31
      }
     }
    ]

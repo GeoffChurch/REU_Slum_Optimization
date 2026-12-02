@@ -10,7 +10,6 @@ import {
 } from "./harness.js";
 import {
   BUILD_OUT_COMPARE_URL, BUILD_OUT_URL, buildOut, duration, measuredTime, sameAsBudget,
-  sheetOffset,
   type BuildOutState,
 } from "../src/widgets/build-out.js";
 
@@ -61,9 +60,11 @@ async function mount(bundle: DemoBuildOut, search = "",
 const compared = (search = ""): ReturnType<typeof mount> =>
   mount(COMPARED, search, BUILD_OUT_COMPARE_URL, 900);
 
-/** The plate images, one per series, in series order. */
-const plates = (host: FakeElement): FakeElement[] =>
+/** Every plate image the widget made: an image per frame, per series, in series order. */
+const frames = (host: FakeElement): FakeElement[] =>
   host.findAll("img").filter((i) => i.getAttribute("src")?.endsWith(".webp") ?? false);
+/** The plate images on show, one per series, in series order. */
+const plates = (host: FakeElement): FakeElement[] => frames(host).filter((i) => !i.hidden);
 const slider = (host: FakeElement): FakeElement => {
   const el = host.findAll("input").find((i) => i.type === "range");
   assert.ok(el !== undefined, "no budget slider");
@@ -83,10 +84,9 @@ const byClass = (host: FakeElement, cls: string): string[] =>
   host.findAll("p").filter((e) => e.className === cls).map((e) => e.textContent);
 const circles = (svg: FakeElement, cls: string): FakeElement[] =>
   svg.findAll("circle").filter((c) => c.getAttribute("class") === cls);
-const shift = (s: DemoSeries, k: number): string => {
-  const { x, y } = sheetOffset(s.sheet, s.cells[k]!.step.row);
-  return `translate(${x}%, ${y}%)`;
-};
+/** The URL of the frame series `s` shows at budget position `k`. */
+const frameAt = (s: DemoSeries, k: number): string =>
+  `${DIR}${s.plates.files[s.cells[k]!.step.frame]!}`;
 const pct1 = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const isTime = (svg: FakeElement): boolean =>
   (svg.getAttribute("aria-label") ?? "").includes("against run time");
@@ -97,9 +97,15 @@ test("one series boots on its default budget, unheaded, and removes the fallback
   assert.equal(PAGE.series.length, 1);
   const s = PAGE.series[0]!;
   const f = s.cells[d]!.step;
-  assert.equal(host.findAll("img").length, 1, "the fallback image is still there");
-  assert.equal(plates(host)[0]!.getAttribute("src"), `${DIR}${s.sheet.file}`);
-  assert.equal(plates(host)[0]!.style.transform, shift(s, d));
+  assert.equal(host.findAll("img").length, s.plates.files.length,
+               "the fallback image is still there");
+  // Every frame's image made up front, eagerly, in frame order; only the opening one shown.
+  assert.deepEqual(frames(host).map((i) => i.getAttribute("src")),
+                   s.plates.files.map((f) => `${DIR}${f}`));
+  assert.ok(frames(host).every((i) => i.loading === "eager"), "a frame loads lazily");
+  assert.equal(plates(host).length, 1, "more than one frame on show");
+  assert.equal(plates(host)[0]!.getAttribute("src"), frameAt(s, d));
+  assert.match(plates(host)[0]!.alt, /coloured by escape time/);
   assert.equal(slider(host).value, String(d));
   assert.deepEqual(readouts(host)[0]!.slice(0, 3), [
     pct1(f.displacement), `${f.road_km.toFixed(2)} km`, pct1(f.permeability),
@@ -120,14 +126,14 @@ test("a slider step moves the plate, the readouts and every plot's dot to that b
   assert.equal(svgs.length, PAGE.plots.length, "a plot per kind the build-out names");
   PAGE.series.forEach((s, i) => {
     const f = s.cells[k]!.step;
-    assert.equal(plates(host)[i]!.style.transform, shift(s, k));
+    assert.equal(plates(host)[i]!.getAttribute("src"), frameAt(s, k));
     assert.equal(readouts(host)[i]![2], pct1(f.permeability));
     assert.equal(readouts(host)[i]![3], duration(f.seconds));
     for (const svg of svgs) {
       // Each of 5810's budgets is its own network, and the run-time plot has no point for the
       // block with no road, so the last budget's point is the last marker.
       const markers = circles(svg, `sbu-curve sbu-series-${i}`);
-      const marker = markers[isTime(svg) ? markers.length - 1 : f.row]!;
+      const marker = markers[isTime(svg) ? markers.length - 1 : f.frame]!;
       const [dot] = circles(svg, `sbu-cursor sbu-series-${i}`);
       assert.ok(dot !== undefined, "no cursor dot");
       assert.equal(dot.getAttribute("cx"), marker.getAttribute("cx"));
@@ -143,11 +149,14 @@ test("two series: a headed plate each, both moved by the one slider", async () =
     s.run.kind === "measured" ? measuredTime(s.run.seconds) : duration(s.run.seconds))));
   assert.ok(COMPARED.series.some((s) => s.run.kind === "measured"), "no measured run to check");
   assert.deepEqual(plates(host).map((i) => i.getAttribute("src")),
-                   COMPARED.series.map((s) => `${DIR}${s.sheet.file}`));
+                   COMPARED.series.map((s) => frameAt(s, COMPARED.default_step)));
+  assert.equal(frames(host).length,
+               COMPARED.series.reduce((n, s) => n + s.plates.files.length, 0));
   const k = 3;
   step(host, k);
+  assert.equal(plates(host).length, COMPARED.series.length, "one frame on show per method");
   COMPARED.series.forEach((s, i) => {
-    assert.equal(plates(host)[i]!.style.transform, shift(s, k), s.method);
+    assert.equal(plates(host)[i]!.getAttribute("src"), frameAt(s, k), s.method);
     assert.equal(readouts(host)[i]![0], pct1(s.cells[k]!.step.displacement), s.method);
   });
   for (const svg of host.findAll("svg")) {
@@ -205,9 +214,9 @@ test("a network shared by several budgets is one dot, and the note says whose it
   const { host } = await compared();
   const s = COMPARED.series[0]!;
   const k = s.cells.findIndex((c, j) => j > 0 && c.kind === "met"
-                                         && c.step.row === s.cells[j - 1]!.step.row);
+                                         && c.step.frame === s.cells[j - 1]!.step.frame);
   assert.ok(k > 0, "no shared network in the committed build-out");
-  const distinct = new Set(s.cells.map((c) => c.step.row)).size;
+  const distinct = new Set(s.cells.map((c) => c.step.frame)).size;
   for (const svg of host.findAll("svg")) {
     // Run time has no point for the block with no new road (no time, no place on a log scale).
     const timed = isTime(svg) ? 1 : 0;
@@ -221,13 +230,6 @@ test("a network shared by several budgets is one dot, and the note says whose it
             notes(host)[0]);
   step(host, 1);
   assert.equal(notes(host)[0], "");
-});
-
-test("a frame past the sheet's first column is read across, then down", () => {
-  const sheet = { file: "x.webp", width: 600, frame_height: 800, frames: 5, columns: 2 };
-  assert.deepEqual(sheetOffset(sheet, 0), { x: -0, y: -0 });
-  assert.deepEqual(sheetOffset(sheet, 3), { x: -50, y: -100 / 3 });
-  assert.deepEqual(sheetOffset(sheet, 4), { x: -0, y: -200 / 3 });
 });
 
 test("the metric is named as the page names it, never by the widget itself", async () => {
@@ -244,13 +246,13 @@ test("a URL budget past the last is pinned to it and written back", async () => 
   assert.ok(loc.search().includes(`buildout=${last}`), loc.search());
 });
 
-test("a step whose frame is not in its sheet fails into the caption", async () => {
+test("a step whose frame is not one of its plates fails into the caption", async () => {
   const bad = structuredClone(PAGE);
-  bad.series[0]!.cells[1]!.step.row = bad.series[0]!.sheet.frames;
+  bad.series[0]!.cells[1]!.step.frame = bad.series[0]!.plates.files.length;
   const { host } = await mount(bad);
   const caption = host.find("figcaption");
   assert.ok(caption !== null);
-  assert.match(caption.textContent, /could not load interactively.*outside its sheet/);
+  assert.match(caption.textContent, /could not load interactively.*outside its \d+ plates/);
   assert.equal(host.findAll("img").length, 1, "the fallback must stay when boot failed");
 });
 
@@ -290,8 +292,8 @@ test("the face-off plots run time on a log scale, two series, dots following the
   COMPARED.series.forEach((s, i) => {
     const f = s.cells[k]!.step;
     const pts = [...new Map(s.cells.filter((c) => c.step.seconds > 0)
-      .map((c) => [c.step.row, c.step])).values()];
-    const at = pts.findIndex((q) => q.row === f.row);
+      .map((c) => [c.step.frame, c.step])).values()];
+    const at = pts.findIndex((q) => q.frame === f.frame);
     const marker = circles(time, `sbu-curve sbu-series-${i}`)[at]!;
     const [dot] = circles(time, `sbu-cursor sbu-series-${i}`);
     assert.equal(dot!.getAttribute("cx"), marker.getAttribute("cx"), s.method);

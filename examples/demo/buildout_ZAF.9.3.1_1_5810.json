@@ -24,12 +24,27 @@
   {
    "method": "Shock Reblock",
    "label": "Our method: Shock Reblock",
-   "sheet": {
-    "file": "loop_ZAF.9.3.1_1_5810.webp",
+   "plates": {
     "width": 800,
-    "frame_height": 731,
-    "frames": 16,
-    "columns": 1
+    "height": 731,
+    "files": [
+     "loop_ZAF.9.3.1_1_5810_00.webp",
+     "loop_ZAF.9.3.1_1_5810_01.webp",
+     "loop_ZAF.9.3.1_1_5810_02.webp",
+     "loop_ZAF.9.3.1_1_5810_03.webp",
+     "loop_ZAF.9.3.1_1_5810_04.webp",
+     "loop_ZAF.9.3.1_1_5810_05.webp",
+     "loop_ZAF.9.3.1_1_5810_06.webp",
+     "loop_ZAF.9.3.1_1_5810_07.webp",
+     "loop_ZAF.9.3.1_1_5810_08.webp",
+     "loop_ZAF.9.3.1_1_5810_09.webp",
+     "loop_ZAF.9.3.1_1_5810_10.webp",
+     "loop_ZAF.9.3.1_1_5810_11.webp",
+     "loop_ZAF.9.3.1_1_5810_12.webp",
+     "loop_ZAF.9.3.1_1_5810_13.webp",
+     "loop_ZAF.9.3.1_1_5810_14.webp",
+     "loop_ZAF.9.3.1_1_5810_15.webp"
+    ]
    },
    "run": {
     "kind": "recorded",
@@ -44,7 +59,7 @@
       "road_km": 0.0,
       "permeability": 0.0,
       "seconds": 0.0,
-      "row": 0
+      "frame": 0
      }
     },
     {
@@ -54,7 +69,7 @@
       "road_km": 3.29,
       "permeability": 0.296,
       "seconds": 542.3660070896149,
-      "row": 1
+      "frame": 1
      }
     },
     {
@@ -64,7 +79,7 @@
       "road_km": 5.24,
       "permeability": 0.387,
       "seconds": 871.2140686511993,
-      "row": 2
+      "frame": 2
      }
     },
     {
@@ -74,7 +89,7 @@
       "road_km": 6.47,
       "permeability": 0.428,
       "seconds": 1232.8868432044983,
-      "row": 3
+      "frame": 3
      }
     },
     {
@@ -84,7 +99,7 @@
       "road_km": 8.3,
       "permeability": 0.496,
       "seconds": 1733.1328020095825,
-      "row": 4
+      "frame": 4
      }
     },
     {
@@ -94,7 +109,7 @@
       "road_km": 9.62,
       "permeability": 0.538,
       "seconds": 2094.0228383541107,
-      "row": 5
+      "frame": 5
      }
     },
     {
@@ -104,7 +119,7 @@
       "road_km": 10.03,
       "permeability": 0.549,
       "seconds": 2273.602475643158,
-      "row": 6
+      "frame": 6
      }
     },
     {
@@ -114,7 +129,7 @@
       "road_km": 10.9,
       "permeability": 0.578,
       "seconds": 2620.0671622753143,
-      "row": 7
+      "frame": 7
      }
     },
     {
@@ -124,7 +139,7 @@
       "road_km": 11.49,
       "permeability": 0.595,
       "seconds": 3093.460390806198,
-      "row": 8
+      "frame": 8
      }
     },
     {
@@ -134,7 +149,7 @@
       "road_km": 12.05,
       "permeability": 0.619,
       "seconds": 3424.3810918331146,
-      "row": 9
+      "frame": 9
      }
     },
     {
@@ -144,7 +159,7 @@
       "road_km": 12.89,
       "permeability": 0.628,
       "seconds": 3819.909204721451,
-      "row": 10
+      "frame": 10
      }
     },
     {
@@ -154,7 +169,7 @@
       "road_km": 13.77,
       "permeability": 0.648,
       "seconds": 4264.661909580231,
-      "row": 11
+      "frame": 11
      }
     },
     {
@@ -164,7 +179,7 @@
       "road_km": 14.4,
       "permeability": 0.655,
       "seconds": 4704.898357868195,
-      "row": 12
+      "frame": 12
      }
     },
     {
@@ -174,7 +189,7 @@
       "road_km": 14.74,
       "permeability": 0.657,
       "seconds": 4983.844121456146,
-      "row": 13
+      "frame": 13
      }
     },
     {
@@ -184,7 +199,7 @@
       "road_km": 15.29,
       "permeability": 0.663,
       "seconds": 5368.457995891571,
-      "row": 14
+      "frame": 14
      }
     },
     {
@@ -194,7 +209,7 @@
       "road_km": 15.96,
       "permeability": 0.679,
       "seconds": 5896.534736156464,
-      "row": 15
+      "frame": 15
      }
     }
    ]
