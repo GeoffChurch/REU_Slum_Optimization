@@ -11670,3 +11670,61 @@ candidates are costed, but the exact solves dominate). What could move it: the c
 ground only (footprints as walls, so the peaks are the hottest doors; on 41785 that gives 10 -- 30
 peaks but almost no saddles at tau 0.05 -- 0.01, untried as a run), or Morse lines as a third pool
 beside paths' two rather than in their place.
+
+### A fast exact stage for the road world; Morse on open ground (2026-12-02)
+
+Where a road-world step's time goes (5810 at 115 ears of rx-ears5810, local, one thread): 7.11 M
+unknowns, nnz(A) 28.5 M, nnz(L+U) 452 M; the state's factorization 24.4 s, one solve 0.87 s (2.05
+s refined; 16 right-hand sides at once 7.8 s), an assembly 0.8 s, the candidates 17 s. A step is
+about 24 + 2 + 17 + 4 x (0.8 + 24 + 2) = 150 s, the four rescored ears' own factorizations 70% of
+it. The unknowns never change with an ear there, and a corridor's change only raises
+conductances.
+
+Three exact ways to an ear's gain from the state's factorization, per ear at that state (Direct
+25 -- 38 s): Woodbury on the corridor's changed cells (k solves for (A^-1)_CC, k 16 -- 703) 7.5 --
+12.5 s below 30 cells but 27 -- 307 s above (k solves); CG on the after-system preconditioned by
+the state's factor, 9 -- 11 iterations in 10 -- 16 s for corridors of 8 -- 249 triangles but 90
+(127 s) for one of 620; both within 1e-7 of Direct. CG was taken (Pcg, `pcg<tol>p<probe>c<cap>`,
+beside Direct `lu`; RoadWorld's token now carries one, the stored runs renamed `.k10.lu.`): since
+A' >= M, the energy left is at most r . z, which bounds the gain within r . z with no extra work.
+The bound's history splits ears cleanly: an easy ear's r . z / G starts at 1 -- 5 and is 7e-2 or
+less by iteration 3; a hard one's starts at 1e3 -- 1e4 and is still 10 -- 1e4 there (88 -- 120+
+iterations on 5810, 160 -- 750 on 41785). So after `probe` iterations an ear whose bound is not
+below its gain is factored anew, as is one past `cap`. Guard (check `exact`, 41785, 16 ears of 4
+states, all by CG): worst rel 8.7e-9 against Direct; faults `dropped` (1.5e-4) and `stale` (the
+previous state's factorization and field, 1.25) fail it.
+
+It does not speed up the runs we have, because the ears the screen rescores are long corridors.
+41785 K2s2l with every ear by CG (p1000c1000): all 116 picks, tri_step and every state's L_P
+identical to the stored lu run, exact gains within 1.7e-8, but 464 ears averaged 361 iterations
+(max 715), so 3:15:22 against 16:26 (1.93 GB against 1.9). With p3c30 every one of the 464 is
+factored anew after its probe: identical again, 18:05 (1.97 GB), 10% over lu. 5810 on the
+cluster (orion): a first try without the probe (c30, cg-ears5810) took 553 s on step 0 against
+rx-ears5810's ~300 and was cancelled; with p3c30 (cp-ears5810 at 9ed40cb0) it matched
+rx-ears5810's picks and L_P (.5582 at 42 ears) but 162 of its 168 rescored ears were hard, and at
+42 ears it stood at 14,422 s against 12,779 (+13%). That projected about 19 h, over the 17 h gate,
+so it was stopped. A local 5810 run would take about 230 x 150 s, near 10 h with lu, so it was not
+run (over the 6 h bar). Pcg stays for the operating point where it wins per ear (short corridors,
+2 -- 3x), which no run so far has had. What would speed the long ones is a partial
+refactorization: the corridor touches only the nested-dissection supernodes on its path to the
+root. That means CHOLMOD's rank-k update or a supernodal refactorization, neither of which
+scipy's SuperLU offers. The state's own 24 s factorization each step would remain either way.
+
+Morse on open ground (`.og`, every footprint a wall, so the peaks are doors), 41785, road world,
+K2s2l, lu, local: it still runs out of lines, and it trails the road-screen paths at every D, so
+by the owner's rule the Morse arm is dominated and was deleted (c6050fd5; its tables stay
+beside the others):
+
+    41785 (local)             L_P at D 0.1  0.2  0.4  0.6   dead ends .1  .2  .4  ears  stops
+    paths, road screen K2s2l         .680 .858 .945 .974            .32 .51 .18  116      -
+    morse p0.01 lsp                  .601 .806 .926 .951            .46 .18 .03   43    D .63
+    morse p0.01 lsp og               .576 .785 .917 .946           1.00 1.00 .48  52    D .63
+    morse p0.05 lsp og               .514 .764 .900  -             1.00 .61 .62   36    D .49
+
+(RUNTIME L_P; dead ends the dead-end share; the og runs' ears 48 and 34 spurs.)
+
+On open ground nearly every line is a spur to a door (14 spurs and 1 loop on 19570 after 2 ears,
+against 4 and 3 on all ground). The buildings as holes should add saddles, yet hardly any give a
+loop; why (descents ending within ear_m of each other, or saddles under tau) was not measured.
+The arm would come back only as a third pool beside paths' two (Morse spurs to doors offered
+alongside the router's paths), which is untried.
