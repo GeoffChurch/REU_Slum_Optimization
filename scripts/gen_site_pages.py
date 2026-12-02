@@ -153,7 +153,7 @@ def _img_row(items: list[tuple[str, str]]) -> str:
 
 
 def _figure(url: str, alt: str, caption: str, *, fig_class: str = "",
-            skip_lightbox: bool = False, attrs: str = "", img_style: str = "") -> str:
+            skip_lightbox: bool = False, attrs: str = "") -> str:
     """One captioned figure, emitted as a raw HTML block (no `markdown` attribute) so
     python-markdown passes it through untouched -- <figcaption> has no Markdown spelling, and
     mixing md_in_html parsing modes inside a <figure> is fragile. Any links in `caption` must
@@ -162,20 +162,16 @@ def _figure(url: str, alt: str, caption: str, *, fig_class: str = "",
     `skip_lightbox` marks an image as decoration rather than data; glightbox is configured with
     skip_classes: [skip-lightbox] so those images are not zoom targets.
 
-    `img_style` is an inline style for the <img> -- the Demo page's fallback crops one frame out
-    of a sprite sheet with it.
-
     `attrs` is raw HTML attributes appended to the <figure> tag itself -- e.g. a widget's
     `data-widget`/`data-bundle`/... mount-point attributes (fix wave, I4). Those MUST
     land on the figure element and not on a wrapping <div>: `.sbu-figure-grid > figure` in
     docs/stylesheets/sbu.css resets `margin` and the mandatory `min-width: 0` on DIRECT children
     only, and a wrapping div would put the figure one level too deep to be reset."""
     img_cls = ' class="skip-lightbox"' if skip_lightbox else ""
-    img_css = f' style="{img_style}"' if img_style else ""
     fig_attr = f' class="{fig_class}"' if fig_class else ""
     extra_attr = f" {attrs}" if attrs else ""
     return (f"<figure{fig_attr}{extra_attr}>\n"
-            f'  <img src="{url}" alt="{alt}"{img_cls}{img_css}>\n'
+            f'  <img src="{url}" alt="{alt}"{img_cls}>\n'
             f"  <figcaption>{caption}</figcaption>\n"
             f"</figure>\n")
 
@@ -1995,7 +1991,7 @@ def _estimates_note(p: dict[str, Any], page: _TopologyTime, factors: str) -> str
 
 def _buildout(name: str) -> dict[str, Any]:
     """One of the bundle's build-out files (demo.json names them): budgets, and per method its
-    sprite sheet and its cell at each budget."""
+    plates (one image per frame) and its cell at each budget."""
     out: dict[str, Any] = json.loads((DEMO / name).read_text(encoding="utf-8"))
     return out
 
@@ -2011,31 +2007,21 @@ def _plate_key(e: dict[str, Any]) -> str:
 
 def _build_out_figure(name: str, widget: str, alt: str, caption: str) -> str:
     """A build-out widget's figure (`web/src/widgets/build-out.ts`): the build-out file and every
-    series' sheet copied beside each other, the widget registered as `widget` (one URL key per
+    series' plates copied beside each other, the widget registered as `widget` (one URL key per
     name, so two build-outs share a page).
 
-    The fallback is the first series' sprite sheet itself, cropped to the frame the widget opens
-    on by `object-fit`/`object-position` -- no second image to bake or let drift. That crop needs
-    a one-column sheet, so the first series must have one. Marked skip-lightbox: zoomed, it would
-    show the whole sheet. The widget removes it once it has drawn, like every mount point's
-    fallback on this site."""
+    The fallback is the first series' plate at the step the widget opens on: that frame's own
+    file, a plain image, no second one to bake or let drift. Marked skip-lightbox: it stands in
+    for the widget, which removes it once it has drawn, like every mount point's fallback on this
+    site."""
     bo = _buildout(name)
     url = _copy_asset(DEMO / name, "demo")
-    sheets = [_copy_asset(DEMO / s["sheet"]["file"], "demo") for s in bo["series"]]
-    if url is None or None in sheets:
+    plates = [[_copy_asset(DEMO / f, "demo") for f in s["plates"]["files"]] for s in bo["series"]]
+    shown = plates[0][bo["series"][0]["cells"][bo["default_step"]]["step"]["frame"]]
+    if url is None or shown is None or any(None in p for p in plates):
         return ""
-    first = bo["series"][0]
-    sheet = first["sheet"]
-    if sheet["columns"] != 1:
-        raise SystemExit(f"examples/demo/{name}: the fallback crops the first series' sheet, which "
-                         f"has {sheet['columns']} columns")
-    row = first["cells"][bo["default_step"]]["step"]["row"]
-    crop = 100 * row / (sheet["frames"] - 1)
-    style = (f"width:100%;aspect-ratio:{sheet['width']}/{sheet['frame_height']};"
-             f"object-fit:cover;object-position:50% {crop:.4g}%")
     attrs = f'data-widget="{widget}" data-bundle="{url}" data-metric-label="{DEMO_METRIC}"'
-    return _figure(sheets[0] or "", alt, caption, attrs=attrs, skip_lightbox=True,
-                   img_style=style)
+    return _figure(shown, alt, caption, attrs=attrs, skip_lightbox=True)
 
 
 def _demo_build_out() -> str:

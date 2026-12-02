@@ -199,16 +199,13 @@ export interface DemoBundle {
   encoding: DemoEncoding;
   topology_port: DemoPortSpeed;
 }
-/** A series' escape-time plates as one sprite sheet beside its build-out file (`file`):
- * `frames` frames of `width` x `frame_height` px in `columns` columns, read across then down
- * (a step's `row` is its frame's index), the block with no new road first. Columns keep a long
- * series under WebP's 16383 px. */
-export interface DemoSheet {
-  file: string;
+/** A series' escape-time plates, one image per frame beside its build-out file (`files`, a
+ * step's `frame` indexes them), each `width` x `height` px, the block with no new road first.
+ * One file per frame, so copying the plate on show copies that frame alone (owner 2026-12-01). */
+export interface DemoPlates {
   width: number;
-  frame_height: number;
-  frames: number;
-  columns: number;
+  height: number;
+  files: string[];
 }
 /** A method's whole run time, recorded by its own run, and where it ran in words. */
 export interface DemoRecorded {
@@ -218,13 +215,14 @@ export interface DemoRecorded {
 }
 /** A network the build-out shows: the share of the homes' floor area it displaces, its new
  * road, its L_P (`permeability`), the method's run
- * time to it since the run began (`seconds`), and its frame's row in the series' sheet. */
+ * time to it since the run began (`seconds`), and its frame: an index into the series' plates'
+ * `files`. */
 export interface DemoStep {
   displacement: number;
   road_km: number;
   permeability: number;
   seconds: number;
-  row: number;
+  frame: number;
 }
 /** The budget met: the shortest stretch of the method's build order that displaces at least
  * the budget (`step`; one road can overshoot several budgets, so several can share a step). */
@@ -246,7 +244,7 @@ export interface DemoShort {
 export interface DemoSeries {
   method: string;
   label: string;
-  sheet: DemoSheet;
+  plates: DemoPlates;
   run: DemoRecorded | DemoTopologyMeasured;
   cells: (DemoMet | DemoShort)[];
 }

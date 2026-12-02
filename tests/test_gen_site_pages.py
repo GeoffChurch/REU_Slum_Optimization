@@ -1279,21 +1279,23 @@ def test_the_demo_mounts_the_sites_screen_map_untouched_and_the_build_out(demo_b
 
 def test_the_demo_rewrites_its_asset_urls_for_its_served_depth() -> None:
     """docs/demo.md serves at <base>/demo/, url_depth 1: every asset it points at needs one `../`
-    -- each build-out's file and fallback sheet, the peel figure."""
+    -- each build-out's file and fallback plate, the peel figure."""
     page = render_page("demo")
     bundle = _demo_bundle()
     for name in (bundle["block"]["buildout"], bundle["comparison"]["buildout"]):
         assert f'data-bundle="../assets/demo/{name}"' in page, name
-        sheet = _demo_buildout(name)["series"][0]["sheet"]["file"]
-        assert f'src="../assets/demo/{sheet}"' in page, sheet
+        bo = _demo_buildout(name)
+        first = bo["series"][0]
+        shown = first["plates"]["files"][first["cells"][bo["default_step"]]["step"]["frame"]]
+        assert f'src="../assets/demo/{shown}"' in page, shown
     assert f'src="../assets/demo/{bundle["block"]["peel"]["image"]}"' in page
     for attr in ("src", "href", "data-bundle", "data-bundle-capetown", "data-bundle-nairobi"):
         assert f'{attr}="assets/' not in page, attr
 
 
-def test_the_demo_ships_every_sheet_beside_its_build_out(
+def test_the_demo_ships_every_plate_beside_its_build_out(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Each build-out file, and every series' sheet beside it, where build-out.ts's
+    """Each build-out file, and every series' plates beside it, where build-out.ts's
     `besideBundle` looks; no view switch or `view` URL key."""
     import scripts.gen_site_pages as gsp
 
@@ -1307,7 +1309,8 @@ def test_the_demo_ships_every_sheet_beside_its_build_out(
     for name in names:
         assert (tmp_path / "assets" / "demo" / name).is_file(), name
         for s in _demo_buildout(name)["series"]:
-            assert (tmp_path / "assets" / "demo" / s["sheet"]["file"]).is_file(), s["method"]
+            for f in s["plates"]["files"]:
+                assert (tmp_path / "assets" / "demo" / f).is_file(), (s["method"], f)
     widget = (ROOT / "web" / "src" / "widgets" / "build-out.ts").read_text(encoding="utf-8")
     assert '"view"' not in widget, "the build-out widget still carries a view URL key"
 
@@ -1442,17 +1445,16 @@ def _context_share(im: Any) -> float:
 
 
 def _demo_views() -> list[tuple[str, Any]]:
-    """Every block-level view the Demo draws: each build-out sheet's first frame (the block with
-    no new road), cropped from its sprite sheet, and the peel figure."""
+    """Every block-level view the Demo draws: each build-out series' first frame (the block with
+    no new road), and the peel figure."""
     from PIL import Image
 
     out: list[tuple[str, Any]] = []
     d = _demo_bundle()
     for key in ("block", "comparison"):
         for s in _demo_buildout(d[key]["buildout"])["series"]:
-            sheet = s["sheet"]
-            im = Image.open(ROOT / "examples" / "demo" / sheet["file"])
-            out.append((sheet["file"], im.crop((0, 0, sheet["width"], sheet["frame_height"]))))
+            first = s["plates"]["files"][0]
+            out.append((first, Image.open(ROOT / "examples" / "demo" / first)))
     out.append((d["block"]["peel"]["image"],
                 Image.open(ROOT / "examples" / "demo" / d["block"]["peel"]["image"])))
     return out
@@ -1681,7 +1683,8 @@ def test_an_unknown_topology_kind_refuses_to_build(monkeypatch: pytest.MonkeyPat
     for f in (ROOT / "examples" / "demo").glob("buildout_*.json"):
         shutil.copy(f, tmp_path / f.name)
     for s in _demo_buildout(bundle["comparison"]["buildout"])["series"]:
-        shutil.copy(ROOT / "examples" / "demo" / s["sheet"]["file"], tmp_path / s["sheet"]["file"])
+        for f in s["plates"]["files"]:
+            shutil.copy(ROOT / "examples" / "demo" / f, tmp_path / f)
     monkeypatch.setattr(gsp, "DEMO", tmp_path)
     monkeypatch.setattr(gsp, "ASSETS", tmp_path / "assets")
     (tmp_path / "demo.json").write_text(json.dumps(bundle), encoding="utf-8")

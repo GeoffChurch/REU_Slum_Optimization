@@ -180,6 +180,9 @@ export class FakeElement {
   checked = false;
   /** An element's `hidden` attribute, which a widget toggles (screen-map.ts's score legend). */
   hidden = false;
+  /** An <img>'s surface the widget writes and the tests read back (build-out.ts's plates). */
+  alt = "";
+  loading = "";
   readonly createdAt = ++clock;
   removedAt: number | null = null;
 

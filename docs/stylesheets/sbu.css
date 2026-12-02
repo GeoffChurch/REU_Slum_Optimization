@@ -1036,7 +1036,7 @@ body,
   }
 }
 
-/* The plate: the frame is a window onto one sprite sheet, moved by `transform`. The plates are
+/* The plate: an image per frame, the one on show the only one not hidden. The plates are
    drawn on white in both schemes, like every render on this site (see the dark-mode note above). */
 .sbu-buildout__plate {
   position: relative;
@@ -1055,6 +1055,12 @@ body,
   border: 0;
   border-radius: 0;
   background: none;
+}
+
+/* One image per frame, all but the shown one hidden (build-out.ts): the rule above's `display`
+   would otherwise outrank the `hidden` attribute's. */
+.md-typeset .sbu-buildout__plate img[hidden] {
+  display: none;
 }
 
 .md-typeset .sbu-buildout__read {

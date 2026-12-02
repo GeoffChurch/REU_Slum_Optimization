@@ -1,7 +1,7 @@
 // Type-only: erased at compile time, so this module has NO runtime import of mount.js (the cycle
 // mount.ts's registration comment describes). This file must never import `register`.
 import type {
-  DemoBuildOut, DemoEncoding, DemoMet, DemoSeries, DemoSheet, DemoShort, DemoStep,
+  DemoBuildOut, DemoEncoding, DemoMet, DemoSeries, DemoShort, DemoStep,
 } from "../demo.js";
 import type { Widget } from "../mount.js";
 import type { StateFactory, StateSource } from "../state.js";
@@ -85,8 +85,8 @@ export function duration(s: number): string {
  * cell `k` is its network's first. */
 export function sameAsBudget(budgets: readonly number[], cells: readonly Cell[],
                              k: number): number | null {
-  const row = cells[k]!.step.row;
-  const first = cells.findIndex((c) => c.step.row === row);
+  const frame = cells[k]!.step.frame;
+  const first = cells.findIndex((c) => c.step.frame === frame);
   return first < k ? budgets[first]! : null;
 }
 
@@ -225,9 +225,9 @@ function plotView(width: number, height: number, xLo: number, xHi: number,
 }
 
 /** The bundle crosses a network boundary, and its declaration (demo.d.ts) cannot promise what
- * the sprite sheets hold: every series has a cell per budget, every step's row is one of its
- * sheet's rows, and the opening position is one of the budgets. Checked once, here, so nothing
- * below indexes past any of them. */
+ * its lists hold: every series has a cell per budget, every step's frame is one of its plates'
+ * files, and the opening position is one of the budgets. Checked once, here, so nothing below
+ * indexes past any of them. */
 function checkBundle(b: DemoBuildOut): void {
   if (b.series.length === 0) throw new Error(`${LABEL}: the build-out has no series`);
   for (const s of b.series) {
@@ -236,9 +236,9 @@ function checkBundle(b: DemoBuildOut): void {
         + `${b.budgets.length} budgets`);
     }
     for (const { step } of s.cells) {
-      if (!(Number.isInteger(step.row) && step.row >= 0 && step.row < s.sheet.frames)) {
-        throw new Error(`${LABEL}: ${s.method}'s frame ${step.row} is outside its sheet's `
-          + `${s.sheet.frames} frames`);
+      const n = s.plates.files.length;
+      if (!(Number.isInteger(step.frame) && step.frame >= 0 && step.frame < n)) {
+        throw new Error(`${LABEL}: ${s.method}'s frame ${step.frame} is outside its ${n} plates`);
       }
     }
   }
@@ -248,15 +248,7 @@ function checkBundle(b: DemoBuildOut): void {
   }
 }
 
-/** Where frame `i` sits on its sheet (read across, then down), as the translate that brings it
- * into the plate: percentages of the image's own size. */
-export function sheetOffset(sheet: DemoSheet, i: number): { x: number; y: number } {
-  const down = Math.ceil(sheet.frames / sheet.columns);
-  return { x: (-100 * (i % sheet.columns)) / sheet.columns,
-           y: (-100 * Math.floor(i / sheet.columns)) / down };
-}
-
-/** The sheets sit beside the build-out file (gen_site_pages.py copies them into one directory),
+/** The plates sit beside the build-out file (gen_site_pages.py copies them into one directory),
  * so each one's URL is the file's with its name swapped in. */
 function besideBundle(src: string, name: string): string {
   return src.slice(0, src.lastIndexOf("/") + 1) + name;
@@ -358,10 +350,10 @@ function edgeKey(e: DemoEncoding): HTMLDivElement {
 }
 
 /** One method's column: (with several) its heading and whole run time, then its plate, its
- * readouts and the note on its cell. */
+ * readouts and the note on its cell. `imgs` is an image per frame (the series' `files`). */
 interface Column {
   readonly series: DemoSeries;
-  readonly img: HTMLImageElement;
+  readonly imgs: HTMLImageElement[];
   readonly readouts: HTMLElement[];
   readonly note: HTMLParagraphElement;
 }
@@ -389,13 +381,21 @@ function column(s: DemoSeries, src: string, metric: string, headed: boolean,
                para("sbu-buildout__sub", `whole run, ${how}, ${s.run.machine}`));
   }
   const plate = div("sbu-buildout__plate");
-  plate.style.aspectRatio = `${s.sheet.width} / ${s.sheet.frame_height}`;
-  const img = document.createElement("img");
-  img.alt = "";
-  // The sheet is `columns` frames wide: the plate shows one, so the image is that many plates.
-  img.style.width = `${100 * s.sheet.columns}%`;
-  img.setAttribute("src", besideBundle(src, s.sheet.file));
-  plate.append(img);
+  plate.style.aspectRatio = `${s.plates.width} / ${s.plates.height}`;
+  // Every frame's image up front, eagerly loaded, all but the shown one hidden: a slider step
+  // swaps which is shown and never waits on the network, and the image on show is that frame's
+  // own file, so copying it copies that frame alone.
+  const imgs = s.plates.files.map((name) => {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.hidden = true;
+    img.loading = "eager";
+    img.width = s.plates.width;
+    img.height = s.plates.height;
+    img.setAttribute("src", besideBundle(src, name));
+    return img;
+  });
+  plate.append(...imgs);
   const read = document.createElement("dl");
   read.className = "sbu-buildout__read";
   // Announced: the one place a screen-reader user hears what a slider step built.
@@ -413,7 +413,7 @@ function column(s: DemoSeries, src: string, metric: string, headed: boolean,
   note.setAttribute("aria-live", "polite");
   col.append(plate, read, note);
   parent.append(col);
-  return { series: s, img, readouts, note };
+  return { series: s, imgs, readouts, note };
 }
 
 function boot(host: HTMLElement, makeState: StateFactory<BuildOutState>, b: DemoBuildOut,
@@ -490,7 +490,7 @@ function boot(host: HTMLElement, makeState: StateFactory<BuildOutState>, b: Demo
     const seen = new Set<number>();
     const steps: DemoStep[] = [];
     for (const { step } of s.cells) {
-      if (!seen.has(step.row)) { seen.add(step.row); steps.push(step); }
+      if (!seen.has(step.frame)) { seen.add(step.frame); steps.push(step); }
     }
     return steps;
   });
@@ -548,10 +548,12 @@ function boot(host: HTMLElement, makeState: StateFactory<BuildOutState>, b: Demo
     }).join("; "));
     columns.forEach((c, i) => {
       const f = steps[i]!;
-      const { x, y } = sheetOffset(c.series.sheet, f.row);
-      c.img.style.transform = `translate(${x}%, ${y}%)`;
-      c.img.alt = `${c.series.method}: the block's homes coloured by escape time, `
-        + (k === 0 ? "before any new road." : `at ${pct(f.displacement, 1)} displaced.`);
+      c.imgs.forEach((img, j) => {
+        img.hidden = j !== f.frame;
+        img.alt = j !== f.frame ? ""
+          : `${c.series.method}: the block's homes coloured by escape time, `
+            + (k === 0 ? "before any new road." : `at ${pct(f.displacement, 1)} displaced.`);
+      });
       const [dDisp, dRoad, dPerm, dTime] = c.readouts;
       dDisp!.textContent = pct(f.displacement, 1);
       dRoad!.textContent = km(f.road_km);

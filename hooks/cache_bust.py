@@ -17,7 +17,7 @@ the new widget had fetched a cached old build-out file (`assets/demo/buildout_*.
 URL). So, after the build (`on_post_build`, `version_data`), every file under `assets/` that a
 page or a widget fetches is a versioned URL too:
 - in each bundle (a JSON file under `assets/`), every string that names a file beside it -- the
-  sprite sheets a build-out resolves against its own URL -- gets the `?v=` of that file, a bundle
+  plate images a build-out resolves against its own URL -- gets the `?v=` of that file, a bundle
   named by another versioned after its own rewrite;
 - in each page, every `src`, `href`, `data-bundle*` and `data-wheel` that resolves to a file under
   `assets/` -- images, the lightbox's links, bundles, the wheel -- gets the `?v=` of that file as
