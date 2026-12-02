@@ -100,11 +100,12 @@ factorization, exact to tol relative by a bound CG carries, an ear past cap iter
 anew; NOTES 2026-12-02).
 
 The candidates themselves can come from the field (Morse, `morse.p<tau>.f<face_m2>.e<ear_m>
-.s<spur_m>.<ls|lsp>`, owner 2026-11-29: the BACKLOG's second arm) in place of a router's paths:
-the lines of u's persistence-simplified Morse-Smale complex, up from the network to a peak (a
-spur to its hotspot) and through a saddle (`lsp`: or a peak) down to the network on both sides (a
-loop; from a loaded tip, its continuation), costed as `divides`' (`costed`), the best first order
-per metre in each kind.
+.s<spur_m>.<ls|lsp>[.og]`, owner 2026-11-29: the BACKLOG's second arm) in place of a router's
+paths: the lines of u's persistence-simplified Morse-Smale complex, up from the network to a peak
+(a spur to its hotspot) and through a saddle (`lsp`: or a peak) down to the network on both sides
+(a loop; from a loaded tip, its continuation), costed as `divides`' (`costed`), the best first
+order per metre in each kind; `.og` (owner 2026-12-02) the complex on open ground alone, the
+footprints walls.
 
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
     uv run python $E run <block> <plan>
@@ -116,7 +117,7 @@ per metre in each kind.
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
 .<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>|morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>
-.<ls|lsp>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>c<cap>>>.n<nu>s<price>.M<pairs>
+.<ls|lsp>[.og]>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>c<cap>>>.n<nu>s<price>.M<pairs>
 .<K<exact>|K<spurs>s<loops>l>.D<D>
 (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World, `lu` Direct,
 `pcg<tol>c<cap>` Pcg: Exact; `K<exact>` Top,
@@ -126,7 +127,7 @@ apart, a spur's end min_m to max_m from its start, <router> grid8|pulled|theta|e
 lexicographic), `.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor
 attraction, its ears loops with no credit by construction; a morse name neither, its spurs' peaks
 at least spur_m from their start, tau a persistence over the face's largest u, `ls` loops through
-saddles, `lsp` through saddles and peaks), its name adding
+saddles, `lsp` through saddles and peaks, `.og` on open ground), its name adding
 the code's revision (.v<REV>); rows in growth_rows/<block>/<name>/ in growth.py's layout
 (steps.parquet, picks.parquet one row per ear with whether it is a spur and its detour saving and
 credit, bridges.parquet empty, tri_step.parquet), so the growth runs' frames and plates read them.
@@ -210,8 +211,12 @@ morse: first a field whose complex is known (two Gaussian hills on a raster wall
   the block, after MORSE_EARS ears of the Morse check plan (CHECK_MORSE, the road world), every
   line from the state's own field rises from a sink to its apex and (a loop) falls to another,
   strictly in the conducting u; the loops with an end at a built spur's tip (its continuation)
-  are counted. Faults `no-saddles` (the saddles' loops dropped) and `grounded-field` (the lines
-  from the grounded leak's field) fail it.
+  are counted. On open ground (`.og`): a hill whose top is inside a building gives the
+  building's door (its open pixel nearest the top) as the hottest spur's top, every top beside
+  the building and no line inside it; on the block the same state's open-ground lines are the
+  conducting u's steepest there and enter no footprint. Faults `no-saddles` (the saddles' loops
+  dropped), `grounded-field` (the lines from the grounded leak's field) and `no-walls` (the
+  footprints not walled) fail it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2981,6 +2986,12 @@ def morse_lines(u: F64, lab: I64, sink: B, shape: tuple[int, int], xy: F64, *, f
     return out
 
 
+def walled(lab: I64, bld: F64) -> I64:
+    """The faces' labels per pixel (`morse_lines`' lab) with every footprint pixel a wall (off
+    every face, -1): Morse's open ground (`.og`), whose complex no line crosses a building in."""
+    return np.asarray(np.where(bld > 0, -1, lab), dtype=np.int64)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Morse:
     """Every candidate from the state's own field (owner 2026-11-26 and 2026-11-29: BACKLOG "Shock
@@ -2998,13 +3009,17 @@ class Morse:
     (`_distinct`); in each kind (spurs, loops) the `pairs` with the most first-order gain per
     metre costed (Divides' measure), as SpurAndLoop's two pools, for a Screen that keeps places
     per kind (Kinds). No router: a line crosses buildings where u does and pays their
-    displacement in its cost."""
+    displacement in its cost. With `open_ground` (`.og`, owner 2026-12-02) the complex is
+    u's on open ground alone, every footprint a wall (`walled`): a building's interior no longer
+    a peak, its hottest door is, and each building a hole in its face (a face with h of them has
+    h more saddles than a disk: the loops need not run out with the peaks)."""
     tau: float
     pairs: int
     face_m2: float
     ear_m: float
     spur_m: float
     through_peaks: bool
+    open_ground: bool
 
     def __post_init__(self) -> None:
         if not 0 < self.tau < 1:
@@ -3013,7 +3028,7 @@ class Morse:
     @property
     def name(self) -> str:
         return (f"morse.p{self.tau:g}.f{self.face_m2:g}.e{self.ear_m:g}.s{self.spur_m:g}"
-                f".{'lsp' if self.through_peaks else 'ls'}")
+                f".{'lsp' if self.through_peaks else 'ls'}{'.og' if self.open_ground else ''}")
 
     def offers(self, e: EarWorld, faces: Face, gain: F64) -> list[Offer]:
         """Every face's distinct lines, spurs and loops apart, each the most first-order gain
@@ -3021,6 +3036,8 @@ class Morse:
         g, ra = e.g, e.ra
         pf = np.where(ra.tri >= 0, faces.lab[np.maximum(ra.tri, 0)], -1)
         gp = np.bincount(_pix_of(ra, g.cen), weights=gain, minlength=len(pf))
+        if self.open_ground:
+            pf = walled(pf, ra.bld)
         lines = morse_lines(e.u_pix, pf, e.sinks(), ra.shape, ra.xy,
                             faces=np.flatnonzero(faces.area >= self.face_m2), tau=self.tau,
                             ear_m=self.ear_m, spur_m=self.spur_m,
@@ -3428,7 +3445,7 @@ class Plan:
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+)"
                          r"|morse\.p(?P<mt>[0-9.]+)\.f(?P<mf>[0-9.]+)\.e(?P<me>[0-9.]+)"
-                         r"\.s(?P<ms>[0-9.]+)\.(?P<ml>lsp|ls))"
+                         r"\.s(?P<ms>[0-9.]+)\.(?P<ml>lsp|ls)(?P<og>\.og)?)"
                          r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+)"
                          r"\.(?:(?P<lu>lu)|pcg(?P<tol>[0-9.e-]+)c(?P<cap>[0-9]+)))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
@@ -3439,7 +3456,8 @@ class Plan:
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
-                             ".f<face_m2>.e<ear_m>|morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>.<ls|lsp>>"
+                             ".f<face_m2>.e<ear_m>|morse.p<tau>.f<face_m2>.e<ear_m>.s<spur_m>"
+                             ".<ls|lsp>[.og]>"
                              ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>c<cap>>>"
                              ".n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
@@ -3462,7 +3480,7 @@ class Plan:
         else:
             cands = Morse(tau=float(m["mt"]), pairs=int(m["pairs"]), face_m2=float(m["mf"]),
                           ear_m=float(m["me"]), spur_m=float(m["ms"]),
-                          through_peaks=m["ml"] == "lsp")
+                          through_peaks=m["ml"] == "lsp", open_ground=m["og"] is not None)
         world: World
         if m["road"] is not None:
             exact: Exact = (Direct() if m["lu"] is not None else
@@ -4561,7 +4579,7 @@ def names(fault: str | None) -> None:
         raise SystemExit("names' fault: keep")
     ok = True
     specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS,
-             CHECK_ROAD, CHECK_MORSE, CHECK_EXACT]
+             CHECK_ROAD, CHECK_MORSE, CHECK_MORSE.replace(".lsp.", ".lsp.og.", 1), CHECK_EXACT]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4995,6 +5013,36 @@ def _morse_known(fault: str | None) -> bool:
     return ok
 
 
+def _morse_door(fault: str | None) -> bool:
+    """morse's open-ground part (`.og`): one hill (height 1, sigma 9 pixels) on an 81 x 51
+    raster whose border is the network, its top (42, 25) inside a building (35 -- 45, 20 -- 30):
+    on open ground (`walled`) the hottest spur's top is the door, the open pixel nearest the top
+    (46, 25), every spur's top is open ground beside the building and no line enters it. Fault
+    `no-walls` (the building not walled) fails it: the top inside is the peak."""
+    nx, ny = 81, 51
+    i, j = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+    u = np.exp(-((i - 42) ** 2 + (j - 25) ** 2) / (2 * 9.0 ** 2)).ravel()
+    inside = (i >= 35) & (i <= 45) & (j >= 20) & (j <= 30)
+    beside = ((i >= 34) & (i <= 46) & (j >= 19) & (j <= 31) & ~inside).ravel()
+    bld = inside.ravel().astype(np.float64)
+    sink = ((i == 0) | (j == 0) | (i == nx - 1) | (j == ny - 1)).ravel()
+    lab = np.zeros(nx * ny, dtype=np.int64)
+    if fault != "no-walls":
+        lab = walled(lab, bld)
+    xy = np.column_stack([(i.ravel() + 0.5) * PIX, (j.ravel() + 0.5) * PIX])
+    lines = [d for _, d in morse_lines(u, lab, sink, (nx, ny), xy, faces=np.array([0]),
+                                       tau=0.05, ear_m=30.0, spur_m=10.0, through_peaks=True)]
+    tops = [int(d.pixels[-1]) for d in lines if d.spur]
+    door = 46 * ny + 25
+    hottest = max(tops, key=lambda t: u[t]) if tops else -1
+    walls = sum(int((bld[d.pixels] > 0).sum()) for d in lines)
+    ok = hottest == door and all(beside[t] for t in tops) and walls == 0
+    print(f"  walled building: spurs to {sorted(tops)}, the hottest {hottest} (want the door "
+          f"{door}), all beside it {all(beside[t] for t in tops)}, {len(lines)} lines with "
+          f"{walls} pixels inside it -> {'ok' if ok else 'WRONG'}")
+    return ok
+
+
 def _morse_block(bid: str, fault: str | None) -> bool:
     """morse's second part, on the block (CHECK_MORSE's world)."""
     plan = Plan.of(CHECK_MORSE)
@@ -5016,8 +5064,16 @@ def _morse_block(bid: str, fault: str | None) -> bool:
                         faces=np.flatnonzero(faces.area >= mo.face_m2), tau=mo.tau,
                         ear_m=mo.ear_m, spur_m=mo.spur_m, through_peaks=mo.through_peaks)
     lines = [d for _, d in found]
+    wf = pf if fault == "no-walls" else walled(pf, ra.bld)   # the same on open ground (.og)
+    found_og = morse_lines(e.u_pix, wf, sink, ra.shape, ra.xy,
+                           faces=np.flatnonzero(faces.area >= mo.face_m2), tau=mo.tau,
+                           ear_m=mo.ear_m, spur_m=mo.spur_m, through_peaks=mo.through_peaks)
     e.set_u(u)                                     # the conducting field judges them
     bad = [d for f, d in found if not _steepest(e.u_pix, d, sink, pf, f, ra.shape)]
+    wl = walled(pf, ra.bld)
+    bad_og = [d for f, d in found_og if not _steepest(e.u_pix, d, sink, wl, f, ra.shape)]
+    inside = sum(int(((ra.bld[d.pixels] > 0) & ~sink[d.pixels]).sum()) for _, d in found_og)
+    og = [d for _, d in found_og]
     rows = pd.read_parquet(gr.OUT / bid / f"check.{plan.name}" / "picks.parquet")
     tips = rows.loc[rows.spur, ["bx", "by"]].to_numpy()
     cont = sum(1 for d in lines if not d.spur and len(tips) and
@@ -5028,7 +5084,12 @@ def _morse_block(bid: str, fault: str | None) -> bool:
           f"{sum(d.spur for d in lines)} spurs, {sum(not d.spur for d in lines)} loops "
           f"({cont} from a built spur's tip), {len(bad)} not the conducting u's steepest lines "
           f"-> {'ok' if ok else 'WRONG'}")
-    return ok
+    ok_og = (not bad_og and inside == 0 and any(d.spur for d in og)
+             and any(not d.spur for d in og))
+    print(f"  on open ground: {sum(d.spur for d in og)} spurs, {sum(not d.spur for d in og)} "
+          f"loops, {len(bad_og)} not the conducting u's steepest on open ground, {inside} "
+          f"pixels in a footprint -> {'ok' if ok_og else 'WRONG'}")
+    return ok and ok_og
 
 
 def _short(bid: str, n: int, *, spec: str) -> EarWorld:
@@ -5349,9 +5410,10 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         print(f"roadfirst {bid} {fault or 'none'}: worst rel {worst:.2e} (tol {TOL_ROADFIRST:g}) "
               f"-> {'PASS' if ok else 'FAIL'}")
     elif verb == "morse":
-        if fault not in (None, "no-saddles", "grounded-field"):
-            raise SystemExit("morse's faults: no-saddles|grounded-field")
+        if fault not in (None, "no-saddles", "grounded-field", "no-walls"):
+            raise SystemExit("morse's faults: no-saddles|grounded-field|no-walls")
         ok = _morse_known(fault)
+        ok &= _morse_door(fault)
         ok &= _morse_block(bid, fault)
         print(f"morse {bid} {fault or 'none'}: -> {'PASS' if ok else 'FAIL'}")
     elif verb == "offer":
