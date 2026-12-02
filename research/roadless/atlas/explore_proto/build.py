@@ -12,8 +12,8 @@ shortest prefix of each method's build order reaching every budget), each frame 
 escape-time plate, with their scores and run times, topology's measured.
 
 main cannot merge this branch, so `site <checkout>` writes it into a main checkout as a committed
-bundle (SITE_DIR: demo.json, a build-out file per slider with each series' escape-time sprite
-sheet, a README naming this script) and its TypeScript declaration (SITE_DTS, generated from the
+bundle (SITE_DIR: demo.json, a build-out file per slider with each series' escape-time plates,
+one image per frame, a README naming this script) and its TypeScript declaration (SITE_DTS, generated from the
 dataclasses below, so a renamed field is a type error on main). Every number the page shows is in
 demo.json, the fires' facts included (FIRES, quoted from their reports); the site's generator reads
 it and the page's prose types none.
@@ -75,7 +75,7 @@ from reblock import render as reblock_render  # noqa: E402  (the context layer, 
 rnd = render.rnd
 PLATES = HERE / "plates"                 # git-ignored: everything this script writes
 FRAMES = PLATES / "frames"               # full-size plates: FRAMES/<block>/<stem>_<frame>.webp
-WIDTH = 800                              # px: a sprite frame's width (roads5810's artifact.WIDTH)
+WIDTH = 800                              # px: a plate's width (roads5810's artifact.WIDTH)
 QUALITY = 80                             # lossy WebP's
 
 
@@ -1014,12 +1014,13 @@ class DemoPeel:
 class DemoStep:
     """A network the build-out shows: the share of the homes' floor area it displaces, its new
     road, its L_P (`permeability`), the method's run
-    time to it since the run began (`seconds`), and its frame's row in the series' sheet."""
+    time to it since the run began (`seconds`), and its frame: an index into the series' plates'
+    `files`."""
     displacement: float
     road_km: float
     permeability: float
     seconds: float
-    row: int
+    frame: int
 
 
 @dataclass(frozen=True)
@@ -1048,16 +1049,13 @@ class DemoRecorded:
 
 
 @dataclass(frozen=True)
-class DemoSheet:
-    """A series' escape-time plates as one sprite sheet beside its build-out file (`file`):
-    `frames` frames of `width` x `frame_height` px in `columns` columns, read across then down
-    (a step's `row` is its frame's index), the block with no new road first. Columns keep a long
-    series under WebP's 16383 px."""
-    file: str
+class DemoPlates:
+    """A series' escape-time plates, one image per frame beside its build-out file (`files`, a
+    step's `frame` indexes them), each `width` x `height` px, the block with no new road first.
+    One file per frame, so copying the plate on show copies that frame alone (owner 2026-12-01)."""
     width: int
-    frame_height: int
-    frames: int
-    columns: int
+    height: int
+    files: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -1068,7 +1066,7 @@ class DemoSeries:
     method built its roads, or for a timed run its network's shortest street-first prefix."""
     method: str
     label: str
-    sheet: DemoSheet
+    plates: DemoPlates
     run: DemoRecorded | DemoTopologyMeasured
     cells: tuple[DemoMet | DemoShort, ...]
 
@@ -1285,7 +1283,7 @@ It then sets our method beside the original topology algorithm on block `{cid}`,
 - `topology_port`: how our port of topology's run times compare with the original algorithm's.
 
 `{page}` and `{compared}` are the two build-outs the page's slider widgets fetch.
-Each holds the budgets and, per method, what it shows at each budget and the file name of its escape-time sprite sheet, which sits in this directory.
+Each holds the budgets and, per method, what it shows at each budget and the file names of its escape-time plates, one image per frame, which sit in this directory.
 
 `web/src/demo.d.ts` is generated from the same dataclasses, so a renamed field is a TypeScript error.
 
@@ -1294,22 +1292,17 @@ That branch cannot merge into `main` (it carries a private submit group and a la
 """  # noqa: E501  (Markdown, one sentence per line, as the repo writes it)
 
 
-def sheet_of(paths: list[Path], out: Path, width: int) -> DemoSheet:
-    """The plates `paths` at `width` px as one sprite sheet into `out`, in as few columns as keep
-    it under WebP's 16383 px."""
+def plates_of(paths: list[Path], *, out: Path, stem: str, width: int) -> DemoPlates:
+    """The plates `paths` at `width` px into `out`, one file per frame, `<stem>_<index>.webp`."""
     ims = [im.resize((width, round(im.height * width / im.width)), Image.Resampling.LANCZOS)
            for im in (Image.open(p) for p in paths)]
     h = ims[0].height
     if any(i.height != h for i in ims):
-        raise AssertionError(f"{out.name}: frames of different heights")
-    per = 16383 // h                                         # frames down one column
-    cols = -(-len(ims) // per)
-    down = -(-len(ims) // cols)
-    sheet = Image.new("RGB", (width * cols, h * down), "white")
-    for i, im in enumerate(ims):
-        sheet.paste(im, ((i % cols) * width, (i // cols) * h))
-    sheet.save(out, quality=QUALITY, method=6)
-    return DemoSheet(file=out.name, width=width, frame_height=h, frames=len(ims), columns=cols)
+        raise AssertionError(f"{stem}: frames of different heights")
+    files = tuple(f"{stem}_{i:02d}.webp" for i in range(len(ims)))
+    for im, name in zip(ims, files, strict=True):
+        im.save(out / name, quality=QUALITY, method=6)
+    return DemoPlates(width=width, height=h, files=files)
 
 
 def maps_url(lat: float, lon: float, zoom: int) -> str:
@@ -1329,7 +1322,7 @@ def centroid_wgs84(bid: str) -> tuple[float, float]:
 def cells_of(site: Site, shown: Shown, budgets: tuple[float, ...]
              ) -> tuple[list[DemoMet | DemoShort], list[str], DemoRecorded]:
     """The method's cells on the block at `budgets` (0 the plain baseline, then the slider's: the
-    stored run's rows, render.SLIDER's), its sheet's frame names in row order, and its whole
+    stored run's rows, render.SLIDER's), its plates' frame names in frame order, and its whole
     run's time. Budgets the stored run has no row for are refused: the page states what the
     method did, never pads it."""
     pick = shown.pick(site.bid)
@@ -1353,25 +1346,25 @@ def cells_of(site: Site, shown: Shown, budgets: tuple[float, ...]
                              f"the page's slider offers")
         cells.append(DemoMet(kind="met", step=DemoStep(
             displacement=r["D"], road_km=r["km"], permeability=r["LP"],
-            seconds=sec, row=fs.index(r["f"]))))
+            seconds=sec, frame=fs.index(r["f"]))))
     return cells, fs, shown.runtime.run(key, src, site)
 
 
-# The block with no new road: every series' first row.
-BASELINE_STEP = DemoStep(displacement=0.0, road_km=0.0, permeability=0.0, seconds=0.0, row=0)
+# The block with no new road: every series' first frame.
+BASELINE_STEP = DemoStep(displacement=0.0, road_km=0.0, permeability=0.0, seconds=0.0, frame=0)
 PAGE_BUDGETS = (0.0, *nw.SLIDER)
 
 
 def method_series(site: Site, shown: Shown, budgets: tuple[float, ...], label: str,
                   out: Path) -> DemoSeries:
-    """The method `shown` on the block at `budgets`, its sheet into `out`."""
+    """The method `shown` on the block at `budgets`, its plates into `out`."""
     cells, fs, run = cells_of(site, shown, budgets)
     if run.seconds < max(c.step.seconds for c in cells):
         raise AssertionError(f"{shown.name}: its whole run ({run.seconds} s) is shorter than its "
                              f"time to a frame")
     return DemoSeries(method=shown.name, label=label,
-                      sheet=sheet_of([plate_name(site, shown, f) for f in fs],
-                                     out / f"{shown.stem}_{site.bid}.webp", WIDTH),
+                      plates=plates_of([plate_name(site, shown, f) for f in fs], out=out,
+                                       stem=f"{shown.stem}_{site.bid}", width=WIDTH),
                       run=run, cells=tuple(cells))
 
 
@@ -1436,7 +1429,7 @@ def page_block(sc: Screen, pl: Peeled, out: Path, enc: DemoEncoding) -> DemoBloc
 def grid_series(site: Site, scale: float, g: Grid, budgets: tuple[float, ...], *, method: str,
                 label: str, run: DemoRecorded | DemoTopologyMeasured, out: Path) -> DemoSeries:
     """The method's grid on the compared block at `budgets` (0 the plain baseline, then the
-    table's grid, then any whole networks' displacements past it), its sheet into `out`."""
+    table's grid, then any whole networks' displacements past it), its plates into `out`."""
     t = g.table(site)
     if abs(t["escape_scale"] - scale) > 1e-6 * scale:
         raise SystemExit(f"{g.key}: its escape times are on scale {t['escape_scale']}, the "
@@ -1449,7 +1442,7 @@ def grid_series(site: Site, scale: float, g: Grid, budgets: tuple[float, ...], *
     def step(r: dict[str, Any]) -> DemoStep:
         return DemoStep(displacement=r["D"], road_km=r["km"], permeability=r["L_P"],
                         seconds=float(r["seconds"]),
-                        row=fs.index(r["frame"]))
+                        frame=fs.index(r["frame"]))
 
     whole = step(t["whole"])
     cells: list[DemoMet | DemoShort] = []
@@ -1471,8 +1464,8 @@ def grid_series(site: Site, scale: float, g: Grid, budgets: tuple[float, ...], *
                 case other:
                     raise SystemExit(f"{g.key}: unknown status {other!r} at {b}")
     return DemoSeries(method=method, label=label,
-                      sheet=sheet_of([g.plate(site, f) for f in fs],
-                                     out / f"{g.stem}_{site.bid}.webp", COMPARE_WIDTH),
+                      plates=plates_of([g.plate(site, f) for f in fs], out=out,
+                                       stem=f"{g.stem}_{site.bid}", width=COMPARE_WIDTH),
                       run=run, cells=tuple(cells))
 
 
@@ -1484,7 +1477,7 @@ COMPARE_WIDTH = 600
 
 
 def comparison(sc: Screen, out: Path, enc: DemoEncoding) -> DemoComparison:
-    """The methods compared on COMPARED under one slider, their sheets and the build-out file
+    """The methods compared on COMPARED under one slider, their plates and the build-out file
     into `out`. The budgets are the grid's (both methods' tables share it), then topology's whole
     network's displacement, where topology ends; the slider opens on COMPARE_OPENS."""
     site = Site.of(COMPARED.bid)
