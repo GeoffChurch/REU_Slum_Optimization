@@ -145,6 +145,11 @@ class Factor(Protocol):
         """x over the pattern's rows, 0 off the unknowns (b is 0 there), refined."""
         ...
 
+    def precondition(self, r: NDArray[np.float64]) -> NDArray[np.float64]:
+        """One solve as the factorization is, unrefined (as `solve` otherwise): a preconditioner's
+        application (ears.Pcg), where refinement buys nothing."""
+        ...
+
 
 class Planned(Protocol):
     """A pattern's plan (module docstring)."""
@@ -317,6 +322,11 @@ class _SuperLUFactor:
         x[self.rows] = self.refined.solve(np.ascontiguousarray(b[self.rows]))
         return x
 
+    def precondition(self, r: NDArray[np.float64]) -> NDArray[np.float64]:
+        x = np.zeros(self.n)
+        x[self.rows] = self.refined.once(np.ascontiguousarray(r[self.rows]))
+        return x
+
 
 # ------------------------------------------------------------------ cuDSS, on a GPU
 
@@ -383,6 +393,9 @@ class _CuDSSFactor:
 
     def solve(self, b: NDArray[np.float64]) -> NDArray[np.float64]:
         return self.refined.solve(b)
+
+    def precondition(self, r: NDArray[np.float64]) -> NDArray[np.float64]:
+        return self._once(r)
 
 
 def factorization_of(device: str) -> Factorization:
