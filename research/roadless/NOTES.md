@@ -11740,3 +11740,18 @@ is gone. The 8 stored RoadWorld tables, the 2 open-ground Morse tables, their ro
 plans were renamed back from `.k10.lu.` to `.k10.`. The Pcg-named rows (41785's
 pcg1e-07p1000c1000 and pcg1e-07p3c30, cp-ears5810's partial 5810 rows) stay as the null's record.
 A `.pcg...` or `.lu.` name is now refused. gap_clear.CODE is still e61619b8.
+
+### The road world's step on this workstation's GPU (2026-12-03)
+
+One RoadWorld step of rx-ears5810's plan (K2s2l, `k10`) with cuDSS factorizations (`ears.py run
+<block> <plan> gpu`), one GPU process on the RTX 6000 Ada, CPU parts single-threaded, at the
+stored states 30, 115 and 200: 22.8 / 24.5 / 25.1 s a step, against about 150 s on one CPU core
+at 115. The state's assembly and factorization take 0.9 -- 1.0 s, its solve 0.2 -- 0.4 s, and a
+rescored ear 1.2 s (most of it assembly; a lone factorization is 0.10 -- 0.11 s against SuperLU's
+24.4 s, a refined solve 0.16 -- 0.35 s against 2.05). The step is now nearly all the offer's
+candidates (routing and costing, about 20 s on the CPU). GPU memory peaked at 3.4 GB (sampled
+after each factorization) and host RSS at 9.2 GB; loading the block takes 70 s. Gains match the
+CPU's: each state's P within 8e-11 relative of the stored run's, and the picked ear's exact gain
+within 9e-9. So the device stays out of the run's name. Projected full run (230 steps): about
+230 x 24 s + 70 s, near 1.6 h, against 17:05 h on orion's CPU and about 10 h on one local core.
+Not launched; the owner decides.
