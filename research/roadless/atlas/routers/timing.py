@@ -29,7 +29,7 @@ def main(bids: list[str]) -> None:
     out = HERE / "results" / "timing.csv"
     out.parent.mkdir(exist_ok=True)
     for bid in bids:
-        e = ears.world_of(bid, gr.GroundedLeak(h=0.25))
+        e = ears.world_of(bid, gr.GroundedLeak(h=0.25), device="cpu")
         g = e.g
         st = g.state(g.step >= 0)
         u, P = g.solve(st)

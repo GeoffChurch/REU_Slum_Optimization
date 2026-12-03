@@ -11728,3 +11728,15 @@ against 4 and 3 on all ground). The buildings as holes should add saddles, yet h
 loop; why (descents ending within ear_m of each other, or saddles under tau) was not measured.
 The arm would come back only as a third pool beside paths' two (Morse spurs to doors offered
 alongside the router's paths), which is untried.
+
+### Pcg deleted (2026-12-03)
+
+Pcg (the road world's exact gain by conjugate gradients preconditioned by the state's own
+factorization, previous entry) is deleted, as the owner approved. It was slower in every real
+run: 41785 took 18:05 with it against 16:26, and 5810 ran 13% slower over 42 ears. The short
+corridors it wins on per ear (2 -- 3x) have not come up in any run. With one exact way left, the
+Exact Strategy went too: RoadWorld's token is `k<kappa>` again, and gap_factor.Factor.precondition
+is gone. The 8 stored RoadWorld tables, the 2 open-ground Morse tables, their rows and the check
+plans were renamed back from `.k10.lu.` to `.k10.`. The Pcg-named rows (41785's
+pcg1e-07p1000c1000 and pcg1e-07p3c30, cp-ears5810's partial 5810 rows) stay as the null's record.
+A `.pcg...` or `.lu.` name is now refused. gap_clear.CODE is still e61619b8.

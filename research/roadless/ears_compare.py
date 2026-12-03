@@ -41,7 +41,8 @@ def main(bid: str, targets: list[float], runs: list[str]) -> None:
         p = pd.read_parquet(d / "picks.parquet")
         ts = pd.read_parquet(d / "tri_step.parquet")["step"].to_numpy()
         if e is None:
-            e = ears.world_of(bid, ears.Plan.of(run.rsplit(".v", 1)[0]).world.contrast)
+            e = ears.world_of(bid, ears.Plan.of(run.rsplit(".v", 1)[0]).world.contrast,
+                              device="cpu")
         g = e.g
         pop = g.m.pop
         for D in [*targets, None]:

@@ -94,10 +94,10 @@ yet). RoadWorld (`k<kappa>`, owner 2026-11-28: step 3) puts the Growth itself in
 so the first order too is the conducting one (growth.Road.gains at the state's own field, whose
 solve is the judged P: no grounded solve), for each source's pick and the exact stage's order; the
 grounded first order hardly orders the conducting exact gain (NOTES). Its ears are built and
-costed as in the others. Its exact gains are taken by an Exact Strategy (`lu` Direct: each ear
-factored anew; `pcg<tol>p<probe>c<cap>` Pcg: conjugate gradients preconditioned by the state's
-own factorization, exact to tol relative by a bound CG carries, an ear whose bound is not below
-its gain after probe iterations, or past cap, factored anew; NOTES 2026-12-02).
+costed as in the others. Its exact gains by conjugate gradients preconditioned by the state's own
+factorization (Pcg, `k<kappa>.pcg...`) were exact to 1e-8 but slower in every run (the screen's
+ears are long corridors, which CG needs hundreds of iterations for): deleted, and such a name, as
+a `.lu.` one, is refused (NOTES 2026-12-02, 2026-12-03).
 
 Candidates from the field itself (Morse, the lines of u's persistence-simplified Morse-Smale
 complex, on all ground or on open ground with the footprints walls; owner 2026-11-29 and
@@ -105,19 +105,17 @@ complex, on all ground or on open ground with the footprints walls; owner 2026-1
 road screen's paths at every D: deleted (NOTES 2026-12-02).
 
     E=research/roadless/ears.py                        # from the repo root, PYTHONPATH=.
-    uv run python $E run <block> <plan>
-    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst|exact
+    uv run python $E run <block> <plan> [cpu|gpu]           # gpu: cuDSS factorizations
+    uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst
         <block> [fault]
     uv run python $E check horseshoe|names [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
-.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>
-.<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>p<probe>c<cap>>>.n<nu>s<price>.M<pairs>
-.<K<exact>|K<spurs>s<loops>l>.D<D>
-(`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World, `lu` Direct,
-`pcg<tol>p<probe>c<cap>` Pcg: Exact; `K<exact>` Top,
+.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>
+.n<nu>s<price>.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>
+(`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World; `K<exact>` Top,
 `K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split, an ear's ends at least ear_m
 apart, a spur's end min_m to max_m from its start, <router> grid8|pulled|theta|eikonal|visibility
 (Router; visibility at b0 only, eikonal not at binf), <bld> a number or inf (the limit,
@@ -199,10 +197,6 @@ roadfirst: after ROADFIRST_EARS ears of the road world's check plan (CHECK_ROAD)
   with the corridor moved FD_STEP of the way to a road (kt0 + s (1 - kt0), b + s (boost - b)),
   over FD_STEP, within TOL_ROADFIRST relative. Faults `sign` (the gains negated) and
   `grounded-field` (Road.gains at the grounded leak's state and field) fail it.
-exact: every rescored ear of EXACT_STATES states of the Pcg check plan (CHECK_EXACT, the best
-  built between): Pcg's gain, as offer took it, against Direct's, within TOL_PCG relative over
-  the ears CG took (at least one). Faults `dropped` (the ear's last triangle left out) and
-  `stale` (the previous state's factorization and field) fail it.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -2815,9 +2809,9 @@ class World(Protocol):
         ...
 
     def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
-                P: float, st: gcl.State, u: F64, log: Any) -> list[Scored]:
+                P: float) -> list[Scored]:
         """The ears `split` (each with its faces once built), their exact gains filled in; P the
-        state's, `judge`'s, (st, u) its solve in the screen's world."""
+        state's, `judge`'s."""
         ...
 
     def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
@@ -2844,7 +2838,7 @@ class Grounded:
         return P
 
     def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
-                P: float, st: gcl.State, u: F64, log: Any) -> list[Scored]:
+                P: float) -> list[Scored]:
         before: dict[int, float] = {}
         scored = []
         for q, nf in split:
@@ -2892,7 +2886,7 @@ class Conducting:
         return e.P_whole(on, self.road)
 
     def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
-                P: float, st: gcl.State, u: F64, log: Any) -> list[Scored]:
+                P: float) -> list[Scored]:
         scored = []
         for q, nf in split:
             on2 = on.copy()
@@ -2902,102 +2896,6 @@ class Conducting:
 
     def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
         return float("nan")
-
-
-class Taken(NamedTuple):
-    """An ear's exact gain (Exact.gain) and how: CG's iterations, -1 where factored anew."""
-    gain: float
-    its: int
-
-
-class Exact(Protocol):
-    """How RoadWorld takes an ear's exact gain, P - P(on with the ear) in its own world (the
-    whole block's solve), given the state's solve: (st, u) the state's factorization and field,
-    P = b . u its P. Each is exact, the one to refinement, the other to a bound on the gain."""
-
-    @property
-    def name(self) -> str: ...                    # its token in the plan's name
-
-    def gain(self, e: EarWorld, road: gr.Road, on2: B, *, st: gcl.State, u: F64,
-             P: float) -> Taken:
-        """The exact gain with `on2` grown (the state's `on` and the ear's triangles)."""
-        ...
-
-
-@dataclass(frozen=True, kw_only=True)
-class Direct:
-    """`lu`: the after-system factored anew on the plan's pattern (EarWorld.P_whole), one
-    whole-block factorization per ear (about 25 -- 38 s on 5810, NOTES 2026-12-02)."""
-
-    @property
-    def name(self) -> str:
-        return "lu"
-
-    def gain(self, e: EarWorld, road: gr.Road, on2: B, *, st: gcl.State, u: F64,
-             P: float) -> Taken:
-        return Taken(gain=P - e.P_whole(on2, road), its=-1)
-
-
-@dataclass(frozen=True, kw_only=True)
-class Pcg:
-    """`pcg<tol>p<probe>c<cap>`: conjugate gradients on the after-system A', preconditioned by the
-    state's own factorization M (of A, gap_factor.Factor.precondition) and started from its
-    field u (NOTES 2026-12-02). A corridor only raises conductances, so A' >= A = M, and the
-    energy left after step k, P' - P_k = r_k A'^-1 r_k, is at most r_k M^-1 r_k = r_k . z_k, a
-    bound CG computes anyway: the gain G_k = P - P_k (G_0 = -u . r_0 = u (A' - A) u, the
-    corridor's energy at the state's field, then G_{k+1} = G_k - alpha_k r_k . z_k) is within
-    r_k . z_k above the true gain, and the iteration stops once r_k . z_k <= tol (G_k - r_k .
-    z_k), the gain then exact to `tol` relative. A' - M has the corridor's rank, so CG's count
-    is small where the corridor is (7 -- 12 iterations on 5810's corridors of 4 -- 203
-    triangles) and large where it is not (88 -- 120+ on 5810's of 347 -- 6,800, 160 -- 750 on
-    41785's of 1,300 -- 24,000, each factored anew there in 1.4 s). The two are told apart early:
-    after `probe` iterations an easy ear's bound is already below its gain (r . z <= G - r . z;
-    at 3, 7e-2 of it at most on 5810) and a hard one's is 10 -- 10^4 times it, so an ear whose
-    bound is not is factored anew (Direct), as is one past `cap` iterations (each about a
-    solve) and one whose unknowns differ from the state's. Which pays is the block's (Direct on
-    41785, Pcg on 5810), so both are kept; probe and cap change which exact way a gain is
-    taken, so they are in the name with tol."""
-    tol: float
-    probe: int
-    cap: int
-
-    def __post_init__(self) -> None:
-        if not 0 < self.tol < 1 or self.probe < 1 or self.cap < 1:
-            raise ValueError(f"{self}: a tolerance in (0, 1), a probe and a cap of at least 1")
-
-    @property
-    def name(self) -> str:
-        return f"pcg{self.tol:g}p{self.probe}c{self.cap}"
-
-    def gain(self, e: EarWorld, road: gr.Road, on2: B, *, st: gcl.State, u: F64,
-             P: float) -> Taken:
-        assert st.factor is not None
-        sys, r, data = e.values(on2, road)
-        unk = st.reach.unknown
-        if not np.array_equal(r.unknown, unk):
-            return Taken(gain=P - e.P_whole(on2, road), its=-1)
-        p = sys.graph.pattern
-        A2 = sp.csr_matrix((data, p.indices, p.indptr), shape=(p.n, p.n))
-        b = np.asarray(sys.Pc @ e.g.m.pop) * unk
-        res = b - (A2 @ u) * unk
-        G = -float(u @ res)
-        z = st.factor.precondition(res)
-        rz = float(res @ z)
-        d = z
-        for k in range(self.cap + 1):
-            if rz <= self.tol * (G - rz):
-                return Taken(gain=G, its=k)
-            if k == self.cap or (k == self.probe and rz > G - rz):
-                break
-            q = (A2 @ d) * unk
-            alpha = rz / float(d @ q)
-            G -= alpha * rz
-            res = res - alpha * q
-            z = st.factor.precondition(res)
-            rz2 = float(res @ z)
-            d = z + (rz2 / rz) * d
-            rz = rz2
-        return Taken(gain=P - e.P_whole(on2, road), its=-1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3013,11 +2911,10 @@ class RoadWorld:
     grounded solve at all). The exact stage as Conducting's, the whole block's solve before (that
     P) and after."""
     road: gr.Road
-    exact: Exact
 
     @property
     def name(self) -> str:
-        return f"{self.road.name}.{self.exact.name}"
+        return self.road.name
 
     @property
     def contrast(self) -> gr.Road:
@@ -3033,16 +2930,12 @@ class RoadWorld:
         return P
 
     def rescore(self, e: EarWorld, faces: Face, on: B, split: list[tuple[Ear, Face]], *,
-                P: float, st: gcl.State, u: F64, log: Any) -> list[Scored]:
+                P: float) -> list[Scored]:
         scored = []
-        its = []
         for q, nf in split:
             on2 = on.copy()
             on2[q.tris] = True
-            t = self.exact.gain(e, self.road, on2, st=st, u=u, P=P)
-            its.append(t.its)
-            scored.append(Scored(ear=q._replace(exact=t.gain), faces=nf))
-        log(f"  exact gains by {self.exact.name}: iterations {its} (-1 factored anew)")
+            scored.append(Scored(ear=q._replace(exact=P - e.P_whole(on2, self.road)), faces=nf))
         return scored
 
     def decoupling(self, e: EarWorld, faces: Face, on: B, *, P: float) -> float:
@@ -3140,9 +3033,7 @@ class Plan:
                          r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+)(?P<both>\+loop)?)"
                          r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
-                         r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+)"
-                         r"\.(?:(?P<lu>lu)"
-                         r"|pcg(?P<tol>[0-9.e-]+)p(?P<probe>[0-9]+)c(?P<cap>[0-9]+)))"
+                         r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
                          r"\.M(?P<pairs>[0-9]+)"
                          r"\.K(?:(?P<exact>[0-9]+)|(?P<ks>[0-9]+)s(?P<kl>[0-9]+)l)"
@@ -3152,8 +3043,7 @@ class Plan:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
                              ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
                              ".f<face_m2>.e<ear_m>>"
-                             ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>.<lu|pcg<tol>p<probe>c<cap>>>"
-                             ".n<nu>s<price>"
+                             ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
         cands: Candidates
         if m["bld"] is not None:
@@ -3173,10 +3063,7 @@ class Plan:
                             ear_m=float(m["de"]))
         world: World
         if m["road"] is not None:
-            exact: Exact = (Direct() if m["lu"] is not None else
-                            Pcg(tol=float(m["tol"]), probe=int(m["probe"]),
-                                cap=int(m["cap"])))
-            world = RoadWorld(road=gr.Road(kappa=float(m["road"])), exact=exact)
+            world = RoadWorld(road=gr.Road(kappa=float(m["road"])))
         elif m["kappa"] is None:
             world = Grounded(contrast=gr.GroundedLeak(h=float(m["h"])))
         else:
@@ -3593,7 +3480,7 @@ def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, P: flo
         else:
             log(f"  refused an ear in face {q.face}: it splits nothing")
     t0 = time.time()
-    scored = plan.world.rescore(e, faces, on, split, P=P, st=st, u=u, log=log)
+    scored = plan.world.rescore(e, faces, on, split, P=P)
     if scored:
         each = (time.time() - t0) / len(scored)
         log(f"  rescored {len(scored)} in {plan.world.name}: {each:.2f}s each")
@@ -3663,16 +3550,18 @@ def build(e: EarWorld, plan: Plan, *, out: Path, log: Any, steps: int | None = N
     log(f"{faces.n - n0} faces added by {step} ears")
 
 
-def world_of(bid: str, contrast: gr.Contrast) -> EarWorld:
-    """Block `bid`'s EarWorld, its Growth in `contrast` (a plan's World.contrast)."""
-    metric = metrics.metric_of(metrics.RUNTIME, device="cpu")
+def world_of(bid: str, contrast: gr.Contrast, *, device: str) -> EarWorld:
+    """Block `bid`'s EarWorld, its Growth in `contrast` (a plan's World.contrast), its
+    factorizations on `device` (cpu: SuperLU; gpu: cuDSS; gap_factor.factorization_of). The
+    device is no part of a run's name: it changes no result beyond rounding (NOTES 2026-12-03)."""
+    metric = metrics.metric_of(metrics.RUNTIME, device=device)
     [b] = common.build_blocks([bid])
     return EarWorld(gr.growth_of(b, metric, contrast=contrast))
 
 
-def run(bid: str, plan: Plan) -> None:
+def run(bid: str, plan: Plan, *, device: str) -> None:
     t0 = time.time()
-    e = world_of(bid, plan.world.contrast)
+    e = world_of(bid, plan.world.contrast, device=device)
     print(f"{bid} {plan.name}: {e.g.nt} triangles, raster {e.ra.shape} ({time.time() - t0:.0f}s)",
           flush=True)
     build(e, plan, out=gr.OUT / bid / plan.name, log=lambda s: print(s, flush=True))
@@ -3688,7 +3577,7 @@ CHECK_DETOUR = "ears.paths.grid8.b20.f2000.e30.loop.dt1.gl0.25Croad.n2s0.1.M8.K2
 CHECK_CONDUCT = "ears.paths.grid8.b20.f2000.e30.spur10-80.nodt.gl0.25k10.n2s0.1.M16.K4.D1"
 CONDUCT_EARS = 2       # conduct: ears built (Conducting) before the rescored ones are judged
 CHECK_KINDS = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.gl0.25k10.n2s0.1.M8.K2s2l.D1"
-CHECK_ROAD = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.lu.n2s0.1.M8.K2s2l.D1"
+CHECK_ROAD = "ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.n2s0.1.M8.K2s2l.D1"
 ROADFIRST_EARS = 6     # roadfirst: ears built first (41785: 16 costed then; at 2 ears the top
                        # few lie far from the roads, where the grounded field's is the same)
 FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (the eps world's
@@ -3696,11 +3585,6 @@ FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (t
                        # 2.1e-2 at 1e-4, 2.7e-3 at 1e-5, 2.8e-4 at 1e-6, 3e-5 at 1e-7)
 TOL_ROADFIRST = 2e-3   # roadfirst: |first order - finite difference| over the finite difference
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
-CHECK_EXACT = ("ears.paths.grid8.b20.f2000.e30.spur10-80+loop.nodt.k10.pcg1e-07p1000c1000.n2s0.1.M8"
-               ".K2s2l.D1")
-EXACT_STATES = 4       # exact: states whose rescored ears are compared (the best built
-                       # between)
-TOL_PCG = 1e-6         # exact: |Pcg's gain - Direct's| over Direct's
 
 
 def _horseshoe(arm_m: float, gap_m: float, *, crow: bool) -> tuple[float, float]:
@@ -4260,14 +4144,14 @@ def names(fault: str | None) -> None:
     """Every check plan's name round-trips, every router's too (each check paths plan with its
     router swapped in), each name with its world's kind dropped (`gl<h>` or `k` alone: World) is
     refused, and each paths name with its attraction token or its router token dropped is
-    refused, as is a RoadWorld name with its Exact's token dropped (the tokens are required: a
-    name that omits one means nothing; the router's is how a pre-2026-11-19 name, which had
-    none, is refused). Fault `keep` (the tokens kept) fails it."""
+    refused (the tokens are required: a name that omits one means nothing; the router's is how
+    a pre-2026-11-19 name, which had none, is refused). Fault `keep` (the tokens kept) fails
+    it."""
     if fault not in (None, "keep"):
         raise SystemExit("names' fault: keep")
     ok = True
     specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS,
-             CHECK_ROAD, CHECK_EXACT]
+             CHECK_ROAD]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4277,19 +4161,15 @@ def names(fault: str | None) -> None:
         ok &= back
         print(f"  {spec}: {'round-trips' if back else f'named {p.name}'}")
         world = f".{p.world.name}."               # its kind dropped: gl<h> or k names no world
-        kind = re.sub(r"(Croad|k[0-9.]+(\.[a-z0-9.e-]+)?)$", "", p.world.name) or "k"
-        bares = [world.replace(f".{p.world.name}.", f".{kind}.")]
-        if isinstance(p.world, RoadWorld):          # its Exact's token dropped
-            bares.append(world.replace(f".{p.world.exact.name}.", "."))
-        for b_ in bares:
-            bare = spec if fault == "keep" else spec.replace(world, b_, 1)
-            try:
-                Plan.of(bare)
-                refused = False
-            except SystemExit:
-                refused = True
-            ok &= refused
-            print(f"    {bare}: {'refused' if refused else 'PARSES'}")
+        kind = re.sub(r"(Croad|k[0-9.]+)$", "", p.world.name) or "k"
+        bare = spec if fault == "keep" else spec.replace(world, f".{kind}.", 1)
+        try:
+            Plan.of(bare)
+            refused = False
+        except SystemExit:
+            refused = True
+        ok &= refused
+        print(f"    {bare}: {'refused' if refused else 'PARSES'}")
         if isinstance(p.candidates, Paths):
             for tok in (f".{p.candidates.attract.name}.", f".{p.candidates.router.name}."):
                 bare = spec if fault == "keep" else spec.replace(tok, ".", 1)
@@ -4338,7 +4218,7 @@ def vector_check(bid: str, fault: str | None) -> None:
         print(f"vector {bid}: mutant {fault}")
         _mutant(fault).vector_check(bid, None)
         return
-    e = world_of(bid, gr.GroundedLeak(h=0.25))
+    e = world_of(bid, gr.GroundedLeak(h=0.25), device="cpu")
     g = e.g
     st = g.state(g.step >= 0)
     u, _ = g.solve(st)
@@ -4396,7 +4276,7 @@ def share_check(bid: str, fault: str | None) -> None:
         print(f"share {bid}: mutant {fault}")
         _mutant(fault).share_check(bid, None)
         return
-    e = world_of(bid, gr.GroundedLeak(h=0.25))
+    e = world_of(bid, gr.GroundedLeak(h=0.25), device="cpu")
     ra = e.ra
     R = gr.ROAD_W / 2.0
     U = shapely.union_all(np.asarray(e.g.m.geo.polys))
@@ -4476,7 +4356,7 @@ def rings_check(bid: str, fault: str | None) -> None:
         return
     plan = Plan.of(RINGS_PLAN)
     assert isinstance(plan.candidates, Paths)
-    e = world_of(bid, plan.world.contrast)
+    e = world_of(bid, plan.world.contrast, device="cpu")
     ring = e.arcs(e.faces()).ring
     n0 = len(np.unique(ring[ring >= 0]))
     rec = _Offers(inner=plan.candidates, offers=[])
@@ -4508,7 +4388,7 @@ def binf_check(bid: str, fault: str | None) -> None:
     for spec in BINF_PLANS:
         plan = Plan.of(spec)
         assert isinstance(plan.candidates, Paths)
-        e = world_of(bid, plan.world.contrast)
+        e = world_of(bid, plan.world.contrast, device="cpu")
         out = gr.OUT / bid / f"check.{plan.name}"
         lines: list[str] = []
         build(e, plan, out=out, log=lambda s, lines=lines: (lines.append(s), print(s, flush=True)),
@@ -4538,7 +4418,7 @@ def limit_check(bid: str, fault: str | None) -> None:
         print(f"limit {bid}: mutant {fault}")
         _mutant(fault).limit_check(bid, None)
         return
-    e = world_of(bid, gr.GroundedLeak(h=0.25))
+    e = world_of(bid, gr.GroundedLeak(h=0.25), device="cpu")
     g = e.g
     st = g.state(g.step >= 0)
     u, _ = g.solve(st)
@@ -4631,7 +4511,7 @@ class _Toward:
 def _short(bid: str, n: int, *, spec: str) -> EarWorld:
     """A world with `n` ears built by the check plan `spec` (in its World's contrast)."""
     plan = Plan.of(spec)
-    e = world_of(bid, plan.world.contrast)
+    e = world_of(bid, plan.world.contrast, device="cpu")
     build(e, plan, out=gr.OUT / bid / f"check.{plan.name}", log=lambda s: print(s, flush=True),
           steps=n)
     return e
@@ -4841,53 +4721,6 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         ok = len(off.scored) > 0 and worst <= TOL_CONDUCT
         print(f"conduct {bid} {fault or 'none'}: {len(off.scored)} ears, worst rel {worst:.2e} "
               f"(tol {TOL_CONDUCT:g}) -> {'PASS' if ok else 'FAIL'}")
-    elif verb == "exact":
-        # every rescored ear of EXACT_STATES states (the best built between): Pcg's gain, as
-        # offer took it, against Direct's, over the ears CG took (at least one; past the cap an
-        # ear is Direct's own); fault `dropped` takes Pcg's with the ear's last triangle left
-        # out, `stale` with the previous state's factorization and field
-        if fault not in (None, "dropped", "stale"):
-            raise SystemExit("exact's faults: dropped|stale")
-        plan = Plan.of(CHECK_EXACT)
-        assert isinstance(plan.world, RoadWorld) and isinstance(plan.world.exact, Pcg)
-        road, pcg = plan.world.road, plan.world.exact
-        e = world_of(bid, road)
-        g = e.g
-        faces = e.faces()
-        worst, n, cg, ok = 0.0, 0, 0, True
-        prev: tuple[gcl.State, F64] | None = None
-        for k in range(EXACT_STATES):
-            on = g.step >= 0
-            st = g.state(on)
-            u, P = g.solve(st)
-            off = offer(e, plan, faces, st, u, P=P, scale=0.0, log=lambda s: print(s, flush=True))
-            for s_ in off.scored:
-                q = s_.ear
-                on2 = on.copy()
-                on2[q.tris] = True
-                if fault == "dropped":
-                    on2[q.tris[-1]] = False
-                    t = pcg.gain(e, road, on2, st=st, u=u, P=P)
-                    on2[q.tris[-1]] = True
-                elif fault == "stale" and prev is not None:
-                    t = pcg.gain(e, road, on2, st=prev[0], u=prev[1], P=P)
-                else:
-                    t = pcg.gain(e, road, on2, st=st, u=u, P=P)
-                    ok &= t.gain == q.exact          # offer's, as taken here
-                direct = Direct().gain(e, road, on2, st=st, u=u, P=P).gain
-                rel = abs(t.gain - direct) / abs(direct)
-                n += 1
-                if t.its >= 0:                        # by CG: a factored-anew ear proves nothing
-                    worst, cg = max(worst, rel), cg + 1
-                print(f"  state {k}: {'spur' if q.spur else 'loop'} of {len(q.tris)} triangles: "
-                      f"{pcg.name} {t.gain:.9e} ({t.its} iterations), lu {direct:.9e}, rel "
-                      f"{rel:.2e}", flush=True)
-            prev = (st, u)
-            built, faces = max(off.scored, key=lambda x: ratio(x.ear))
-            g.step[built.tris] = k
-        ok &= cg > 0 and worst <= TOL_PCG
-        print(f"exact {bid} {fault or 'none'}: {n} ears over {EXACT_STATES} states, {cg} by CG, "
-              f"worst rel {worst:.2e} (tol {TOL_PCG:g}) -> {'PASS' if ok else 'FAIL'}")
     elif verb == "kinds":
         if fault not in (None, "spurs-only"):
             raise SystemExit("kinds' fault: spurs-only")
@@ -4896,7 +4729,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         assert isinstance(pa, Paths) and isinstance(pa.ends, SpurAndLoop)
         if fault == "spurs-only":                  # Spur's pool alone
             plan = replace(plan, candidates=replace(pa, ends=pa.ends.spur))
-        e = world_of(bid, plan.world.contrast)
+        e = world_of(bid, plan.world.contrast, device="cpu")
         g = e.g
         faces = e.faces()
         ok = True
@@ -4983,8 +4816,9 @@ def check(verb: str, bid: str, fault: str | None) -> None:
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) == 3 and argv[0] == "run":
-        run(argv[1], Plan.of(argv[2]))
+    if len(argv) in (3, 4) and argv[0] == "run":
+        # the device at the edge: cpu unless `gpu` is given (no result changes with it)
+        run(argv[1], Plan.of(argv[2]), device=argv[3] if len(argv) == 4 else "cpu")
     elif len(argv) in (2, 3) and argv[:2] == ["check", "horseshoe"]:
         horseshoe(argv[2] if len(argv) == 3 else None)
     elif len(argv) in (2, 3) and argv[:2] == ["check", "names"]:
