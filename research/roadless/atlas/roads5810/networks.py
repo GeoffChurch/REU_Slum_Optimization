@@ -3,9 +3,9 @@ from the street as a front (research/roadless/growth.py), reblocking by ears (ea
 SIMP's answers (road_simp.py rev 8, `.cjoint`), the partition SIMP's (partition.py) and the grid
 templates' (templates.py). Each is read from its study's rows into a compute.Network and built
 out like the page's other networks: its frames' rasters, lenses, escape times and sheets
-(compute.frames_of: one heavy process, ~9 GB a carved mesh on 5810), its plates (render.py's),
-its page rows (DATA: f, D, n, km, LP, C) and entries (NETS, CLASS, DOT, KEY, POINTS), then the
-artifact (artifact.py).
+(compute.frames_of: one heavy process, ~9 GB a carved mesh on 5810), their trip costs (trips.py),
+its plates (render.py's), its page rows (DATA: f, D, n, km, LP, C, LT) and entries (NETS, CLASS,
+DOT, KEY, POINTS), then the artifact (artifact.py).
 
 A family (Family, a Strategy, chosen on the command line) names the method, styles it and builds
 its source (Source, a Strategy):
@@ -37,11 +37,11 @@ its source (Source, a Strategy):
     method's key the spec without D{D}., each other field its values joined (spec20,40,64s0).
 n is a frame's road pieces (its lines; else its ground's skeleton on a 1 m raster, merged between
 junctions, as road_simp's roads answer is read), km their length. C is sheet.added's (the stop's
-sheet less its own mesh's baseline).
+sheet less its own mesh's baseline), LT trips.lt_of's (the trip cost its ground saves).
 
     S=research/roadless/atlas/roads5810/networks.py    # from the repo root, PYTHONPATH=.
-    uv run python $S add <family> <spec..>             # frames, plates, page, artifact.py
-    uv run python $S frames|plates|page <family> <spec..>
+    uv run python $S add <family> <spec..>             # frames, trips, plates, page, artifact.py
+    uv run python $S frames|trips|plates|page <family> <spec..>
     uv run python $S ready                             # finished runs not yet on the page
     uv run python $S drop <key>                        # a superseded method off the page
 
@@ -122,6 +122,7 @@ import relax  # noqa: E402
 import render  # noqa: E402
 import road_simp as rs  # noqa: E402
 import sheet  # noqa: E402
+import trips  # noqa: E402
 from block_site import Site  # noqa: E402  (atlas/block_site.py: compute put it on the path)
 
 from reblock.budget import road_corridor  # noqa: E402
@@ -335,10 +336,11 @@ class Source(Protocol):
         ...
 
 
-def page_row(r: dict[str, Any], f: str, C: dict[str, float]) -> dict[str, Any]:
-    """A frames_of row as the page's: f, D, n, km, LP, C."""
+def page_row(r: dict[str, Any], f: str, C: dict[str, float],
+             LT: dict[str, float]) -> dict[str, Any]:
+    """A frames_of row as the page's: f, D, n, km, LP, C, LT."""
     return dict(f=f, D=round(r["D_area"], 4), n=r["n_roads"], km=round(r["road_m"] / 1000, 2),
-                LP=round(r["L_P"], 3), C=round(C[f]))
+                LP=round(r["L_P"], 3), C=round(C[f]), LT=round(LT[f], 3))
 
 
 def info_of(key: str, run: str, *, data: Path) -> dict[str, Any]:
@@ -367,14 +369,15 @@ def slider_rows(key: str, *, data: Path) -> list[dict[str, Any] | None]:
     info = info_of(key, "slider", data=data)
     names = render.frame_names(info)
     C = added_of(key, data=data)
+    LT = trips.lt_of(key, data=data)
     by_target = {round(t, 2): r for r in info["frames"] for t in r["targets"] if t is not None}
     [whole] = [r for r in info["frames"] if None in r["targets"]] or [None]
     out: list[dict[str, Any] | None] = []
     for t in SLIDER:
         if t in by_target:
-            out.append(page_row(by_target[t], names[by_target[t]["m"]], C))
+            out.append(page_row(by_target[t], names[by_target[t]["m"]], C, LT))
         elif whole is not None:
-            out.append(dict(page_row(whole, names[whole["m"]], C), full=True))
+            out.append(dict(page_row(whole, names[whole["m"]], C, LT), full=True))
         else:
             raise AssertionError(f"{key}: no frame at {t} and no whole run")
     return out
@@ -592,13 +595,14 @@ class AnswerSource:
 
     def rows(self, key: str) -> list[dict[str, Any] | None]:
         C = added_of(key, data=self.data)
+        LT = trips.lt_of(key, data=self.data)
         got: dict[int, dict[str, Any]] = {}
         for run in self.runs():
             assert run.budget is not None
             info = info_of(key, run.name, data=self.data)
             [r] = info["frames"]
-            got[round(run.budget * 100)] = dict(page_row(r, render.frame_names(info)[r["m"]], C),
-                                                b=run.budget)
+            got[round(run.budget * 100)] = dict(
+                page_row(r, render.frame_names(info)[r["m"]], C, LT), b=run.budget)
         out: list[dict[str, Any] | None] = []
         for k in range(1, len(SLIDER) + 1):
             below = [j for j in got if j <= k]
@@ -933,6 +937,11 @@ def frames(fam: Family) -> None:
     src.frames(fam.entry().key, b)
 
 
+def trip_costs(fam: Family) -> None:
+    """Its frames' trip costs (trips.frames)."""
+    trips.frames([fam.entry().key])
+
+
 def plates(fam: Family) -> None:
     key = fam.entry().key
     for run in fam.source().runs():
@@ -991,8 +1000,8 @@ def drop(key: str) -> None:
         html = local.with_js(html, v, value, lines=v != "DATA")
     path.write_text(html)
     # its own files by their whole names: a key may begin another's (clearance, clearance_looped)
-    ours = re.compile(rf"{re.escape(key)}_(?:(?:{sheet.STUDY_RUN})(?:_times|_sheet)?\.(?:json|npz)"
-                      rf"|[0-9]{{3}}_[a-z_]+\.{render.EXT})")
+    ours = re.compile(rf"{re.escape(key)}_(?:(?:{sheet.STUDY_RUN})(?:_times|_sheet|_trips)?"
+                      rf"\.(?:json|npz)|[0-9]{{3}}_[a-z_]+\.{render.EXT})")
     files = sorted(f for d in (PAGE.networks, render.PLATES) for f in d.iterdir()
                    if ours.fullmatch(f.name))
     for f in files:
@@ -1060,6 +1069,8 @@ def main(argv: list[str]) -> None:
             drop(key)
         case ["frames", *rest]:
             frames(family_of(rest))
+        case ["trips", *rest]:
+            trip_costs(family_of(rest))
         case ["plates", *rest]:
             plates(family_of(rest))
         case ["page", *rest]:
@@ -1067,6 +1078,7 @@ def main(argv: list[str]) -> None:
         case ["add", *rest]:
             fam = family_of(rest)
             frames(fam)
+            trip_costs(fam)
             plates(fam)
             page(fam)
             artifact.main()
