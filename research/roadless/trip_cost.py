@@ -145,10 +145,10 @@ class World:
         """The cheapest trips and the perfectly direct network's (module docstring)."""
         c = self.cost(road=road, opened=opened)
         idx, door = self._doors(c)
-        d = self._from_sources(self._graph(c, idx), door)
+        d = self._from_sources(self._graph(c, idx), door, np.arange(len(self.src)))
         walk = np.where(np.isfinite(c), self.params.walk, np.inf)    # the same pixels, all walked
         Gw = self._graph(walk, idx)
-        dw = self._from_sources(Gw, door)
+        dw = self._from_sources(Gw, door, np.arange(len(self.src)))
         on = (road | self.street) & (idx >= 0)
         acc, _, near = dijkstra(Gw, directed=False, indices=idx[on], min_only=True,
                                 return_predecessors=True)
@@ -178,8 +178,32 @@ class World:
         _, door = self._doors(c)
         return np.flatnonzero(np.isfinite(c).ravel())[door]
 
-    def _from_sources(self, G: csr_matrix, door: I64) -> F64:
-        s = door[self.src]
+    def costs(self, *, road: Mask, opened: Mask, rows: I64) -> F64:
+        """The cheapest trips alone (`trips`' cost) from the sources `rows` (positions in `src`)
+        to every home: a road's trip saving (ears.py's Trips) without the direct network's."""
+        c = self.cost(road=road, opened=opened)
+        idx, door = self._doors(c)
+        return self._from_sources(self._graph(c, idx), door, rows)
+
+    def fields(self, *, road: Mask, opened: Mask, rows: I64) -> F64:
+        """Per source of `rows` (positions in `src`) the cheapest cost from its door to every
+        pixel ((len(rows),) + shape; inf a wall or beyond the block): ears.py's trip screen."""
+        c = self.cost(road=road, opened=opened)
+        idx, door = self._doors(c)
+        d = dijkstra(self._graph(c, idx), directed=False, indices=door[self.src[rows]])
+        out = np.full((len(rows), self.shape[0] * self.shape[1]), np.inf)
+        out[:, np.flatnonzero((idx >= 0).ravel())] = d
+        return out.reshape((len(rows),) + self.shape)
+
+    def walked(self, *, road: Mask, opened: Mask) -> tuple[csr_matrix, NDArray[np.int64], I64]:
+        """The walking world (`trips`' direct network's walk): the same passable pixels, every one
+        walked; (its graph, per pixel its node (-1 a wall), per home its door's node)."""
+        c = self.cost(road=road, opened=opened)
+        idx, door = self._doors(c)
+        return self._graph(np.where(np.isfinite(c), self.params.walk, np.inf), idx), idx, door
+
+    def _from_sources(self, G: csr_matrix, door: I64, rows: I64) -> F64:
+        s = door[self.src[rows]]
         return np.vstack([dijkstra(G, directed=False, indices=s[k:k + CHUNK])[:, door]
                           for k in range(0, len(s), CHUNK)])
 
@@ -206,22 +230,41 @@ class World:
         no = np.zeros(self.shape, dtype=bool)
         return self.trips(road=no, opened=no)
 
+    def pairs(self, d: F64, *, base: F64) -> Mask:
+        """Per (source, home) whether the pair counts: its homes min_m apart or more, joined in
+        the no-road world (`base`, its costs) and in `d`'s."""
+        return np.asarray((self.straight >= self.params.min_m) & np.isfinite(base)
+                          & np.isfinite(d))
+
+    def weights(self) -> F64:
+        """Per (source, home) the pair's weight, the two homes' footprint areas' product."""
+        return np.asarray(self.w[self.src][:, None] * self.w[None])
+
+    def _sum(self, x: F64, ok: Mask, rows: Mask) -> float:
+        m = ok & rows[:, None]
+        return float((self.weights()[m] * x[m]).sum())
+
+    def L_T(self, d: F64, *, base: F64) -> float:
+        """L_T of the trips' costs `d` (all sources' rows) against the no-road world's `base`
+        (`score`'s; ears.py's Trips credits its difference)."""
+        ok = self.pairs(d, base=base)
+        every = np.ones(len(self.src), dtype=bool)
+        return 1.0 - self._sum(d, ok, every) / self._sum(base, ok, every)
+
     def score(self, t: Trips, *, base: Trips) -> TripCost:
         """`t` against the no-road world's `base` (module docstring)."""
         d, d0 = t.cost, base.cost
-        ok = (self.straight >= self.params.min_m) & np.isfinite(d0) & np.isfinite(d)
-        wa = self.w[self.src][:, None] * self.w[None]
+        ok = self.pairs(d, base=d0)
         half = np.arange(len(self.src)) % 2
 
         def mean(x: F64, rows: Mask) -> float:
-            m = ok & rows[:, None]
-            return float((wa[m] * x[m]).sum())
+            return self._sum(x, ok, rows)
 
         def lt(rows: Mask) -> float:
             return 1.0 - mean(d, rows) / mean(d0, rows)
 
         every = np.ones(len(self.src), dtype=bool)
-        return TripCost(L_T=lt(every), L_T_err=abs(lt(half == 0) - lt(half == 1)) / 2,
+        return TripCost(L_T=self.L_T(d, base=d0), L_T_err=abs(lt(half == 0) - lt(half == 1)) / 2,
                         coverage=1.0 - mean(t.ideal, every) / mean(d0, every),
                         shape=mean(t.ideal, every) / mean(d, every),
                         directness=mean(d, every) / mean(self.straight, every),

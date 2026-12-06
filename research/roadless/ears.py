@@ -74,6 +74,10 @@ over pairs of homes, each at the road point nearest it, the mean metres by which
 their road points along the network gets shorter with the ear's path a link; the network the state's
 sinks, its road points one per SRC_M square, `roads_of`), S0 the mean such trip on the street alone.
 A spur shortens no trip and earns nothing; the ear that later closes it is credited the whole loop.
+Trips(mu) (`.tr<mu>x<screen>r<near_m>.<trip_cost.TripParams' name>`, owner 2026-12-06: trip
+greedy, and L_T's gaming test), each ear credited mu P0 dL_T, dL_T the share of trip cost its
+corridor saves under the 5810 page's L_T (trip_cost.World on the same block, TripWorld): exact for
+every costed ear (the trip world solved with it), and a screen for each source's target (Trips).
 An ear is scored (gain + credit) / cost at every stage, its credit times the last step's first order
 over exact gain where the first order stands in for the exact gain (build).
 
@@ -109,21 +113,25 @@ road screen's paths at every D: deleted (NOTES 2026-12-02).
     uv run python $E check decouple|first|ends|spur|detour|offer|conduct|kinds|roadfirst
         <block> [fault]
     uv run python $E check horseshoe|names [fault]
+    uv run python $E check tripexact|tripscreen|tripframe <block> [fault]
     uv run python $E check router cost|straight|building|gain|area|side [fault]
     uv run python $E check vector|share|limit|rings|binf <block> [fault]
 
 plan: ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>.<loop|spur<min_m>-<max_m>[+loop]>
-.<nodt|dt<lam>>|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>
+.<nodt|dt<lam>|tr<mu>x<screen>r<near_m>.tc.w<walk>.s<sources>.m<min_m>.b<band_m>.p<pixel_m>>
+|divides.p<tau>.f<face_m2>.e<ear_m>>.<gl<h>Croad|gl<h>k<kappa>|k<kappa>>
 .n<nu>s<price>.M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>
 (`gl<h>Croad` Grounded, `gl<h>k<kappa>` Conducting, `k<kappa>` RoadWorld: World; `K<exact>` Top,
 `K<spurs>s<loops>l` Kinds: Screen; a face under face_m2 not split, an ear's ends at least ear_m
 apart, a spur's end min_m to max_m from its start, <router> grid8|pulled|theta|eikonal|visibility
 (Router; visibility at b0 only, eikonal not at binf), <bld> a number or inf (the limit,
-lexicographic), `.nodt` NoDetour, `.dt<lam>` Detour; a divides name carries neither ends nor
+lexicographic), `.nodt` NoDetour, `.dt<lam>` Detour, `.tr...` Trips (grid8 only); a divides
+name carries neither ends nor
 attraction, its ears loops with no credit by construction), its name adding
 the code's revision (.v<REV>); rows in growth_rows/<block>/<name>/ in growth.py's layout
-(steps.parquet, picks.parquet one row per ear with whether it is a spur and its detour saving and
-credit, bridges.parquet empty, tri_step.parquet), so the growth runs' frames and plates read them.
+(steps.parquet, picks.parquet one row per ear with whether it is a spur, its saving (Detour's
+detour in m, Trips' dL_T) and credit, bridges.parquet empty, tri_step.parquet), so the growth
+runs' frames and plates read them.
 
 Checks, each run both ways:
 decouple: a state with a few ears on the block, the global P against the sum of its faces' P
@@ -197,6 +205,9 @@ roadfirst: after ROADFIRST_EARS ears of the road world's check plan (CHECK_ROAD)
   with the corridor moved FD_STEP of the way to a road (kt0 + s (1 - kt0), b + s (boost - b)),
   over FD_STEP, within TOL_ROADFIRST relative. Faults `sign` (the gains negated) and
   `grounded-field` (Road.gains at the grounded leak's state and field) fail it.
+tripexact, tripscreen, tripframe: Trips' (`trip_check`): its exact credit against trip_cost's
+  own rasterization and score, its screen against its exact credit, its trip world and roads
+  against the 5810 page's.
 offer: after OFFER_EARS ears of the divides check plan (faces of very different sizes), the
   `pairs` divides Divides costs hold a splitting one within TOL_OFFER of the best first order
   per cost among every face's divides. Fault `persistence` (rev 1's order, the most persistent
@@ -204,11 +215,15 @@ offer: after OFFER_EARS ears of the divides check plan (faces of very different 
 """
 from __future__ import annotations
 
+import hashlib
 import heapq
+import json
+import multiprocessing
 import re
 import sys
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol, TypeAlias
@@ -233,6 +248,7 @@ import gap_clear as gcl  # noqa: E402
 import gap_exits as gx  # noqa: E402
 import growth as gr  # noqa: E402
 import metrics  # noqa: E402
+import trip_cost as tc  # noqa: E402
 
 I64: TypeAlias = NDArray[np.int64]
 F64: TypeAlias = NDArray[np.float64]
@@ -284,6 +300,12 @@ HS_ARMS = (20.0, 40.0, 80.0, 160.0)   # m: horseshoe: the arms compared
 HS_ARM_M = 80.0        # m: horseshoe: the arms the gaps are compared at
 HS_GAPS = (24.0, 16.0, 8.0)           # m: horseshoe: the gaps compared, closing
 OFFER_EARS = 8         # offer: ears built by the divides check plan before the offers are judged
+TRIP_WORKERS = 12      # Trips: processes for the trip world's solves (changes no result: a row's
+                       # Dijkstra is its own; the pool forked, each worker its own World)
+TRIP_FIELD_ROWS = 4    # Trips: screen sources per field task (changes no result)
+TRIP_HOME_ROWS = 32    # Trips: homes per local-field task (changes no result)
+TRIP_R = gr.ROAD_W / 2.0   # m: Trips' screen: a source's cost to a road at a path pixel, the least
+                           # over the disc this wide about it (the corridor's cross-section)
 TOL_OFFER = 0.9        # offer: the costed divides' best splitting first order per cost over all
                        # divides' (5810, rev 2's states 6 / 8 / 12: 1.0 each; rev 1's persistence
                        # order 0.73 / 0.49 / 0.64, and 0.15 / 0.07 at rev 1's own states 4 / 8)
@@ -304,8 +326,9 @@ class Ear(NamedTuple):
     """A candidate: its face, its path's pixels and centreline (Route), whether it is a spur (its
     path ends on the face's open ground, not at a sink: its corridor joins the network at its
     start only, and it need not split its face), its corridor's new triangles, dD, dC, its cost,
-    first-order gain, its detour saving (m: Detour; 0 without one, and for a spur, which shortens
-    no trip) and the credit it earns in P (added to its first-order and exact gains wherever an
+    first-order gain, its saving (Detour's detour in m, 0 for a spur, which shortens no trip
+    along the network; Trips' share of trip cost, dL_T; 0 without an attraction) and the credit it
+    earns in P (added to its first-order and exact gains wherever an
     ear is scored), exact gain (nan unless rescored)."""
     face: int
     path: I64
@@ -2048,10 +2071,15 @@ class Candidates(Protocol):
     @property
     def pairs(self) -> int: ...                # candidates costed a step
 
+    def field(self, e: EarWorld) -> Field:
+        """The state's attraction (Paths: its Attract's; Divides: none)."""
+        ...
+
     def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
-             scale: float) -> list[Ear]:
-        """The step's costed candidates; `scale` puts an ear's credit (in P) on its first-order
-        gain's scale wherever the first order stands in for the exact gain (build)."""
+             scale: float, fld: Field) -> list[Ear]:
+        """The step's costed candidates, credited by `fld` (`field`'s at the state); `scale` puts
+        an ear's credit (in P) on its first-order gain's scale wherever the first order stands in
+        for the exact gain (build)."""
         ...
 
 
@@ -2246,8 +2274,9 @@ class Field(Protocol):
         search)."""
         ...
 
-    def of(self, route: Route, *, spur: bool) -> tuple[float, float]:
-        """A costed path's (detour saving in m, credit in P)."""
+    def costed(self, ears: list[Ear]) -> list[Ear]:
+        """The costed ears (Paths.ears), each its saving (Detour's in m; Trips' share of trip
+        cost) and credit in P filled in, exactly."""
         ...
 
 
@@ -2266,8 +2295,8 @@ class _NoField:
     def credits(self, a: int, tg: I64, reach: Reach) -> F64:
         return np.zeros(len(tg))
 
-    def of(self, route: Route, *, spur: bool) -> tuple[float, float]:
-        return 0.0, 0.0
+    def costed(self, ears: list[Ear]) -> list[Ear]:
+        return ears
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2297,12 +2326,16 @@ class _DetourField:
         out[on] = self.kappa * savings(self.roads, a, tg[on], length[tg[on]])
         return out
 
-    def of(self, route: Route, *, spur: bool) -> tuple[float, float]:
-        if spur:
-            return 0.0, 0.0
-        L = float(np.hypot(*np.diff(route.line, axis=0).T).sum())
-        S = float(savings(self.roads, int(route.path[0]), route.path[-1:], np.array([L]))[0])
-        return S, self.kappa * S
+    def costed(self, ears: list[Ear]) -> list[Ear]:
+        out = []
+        for q in ears:
+            if q.spur:
+                out.append(q)
+                continue
+            L = float(np.hypot(*np.diff(q.line, axis=0).T).sum())
+            S = float(savings(self.roads, int(q.path[0]), q.path[-1:], np.array([L]))[0])
+            out.append(q._replace(saving=S, credit=self.kappa * S))
+        return out
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2340,6 +2373,442 @@ class Detour:
         return _DetourField(roads=r, xy=ra.xy, kappa=self.lam * P0 / r0.mean())
 
 
+# ---------------------------------------------------------------- trip saving (L_T's credit)
+
+# a trip pool worker's (world, `at`, disc, `inv`): TripWorld's, forked
+_TW: tuple[tc.World, I64, I64, I64] | None = None
+_TW_WALK: dict[bytes, tuple[sp.csr_matrix, I64, I64]] = {}   # a worker's walking world, by road
+
+
+def _tw_init(w: tc.World, at: I64, disc: I64, inv: I64) -> None:
+    global _TW
+    _TW = (w, at, disc, inv)
+
+
+def _unpack(bits: bytes, shape: tuple[int, int]) -> tc.Mask:
+    n = shape[0] * shape[1]
+    return np.unpackbits(np.frombuffer(bits, dtype=np.uint8), count=n).astype(bool).reshape(shape)
+
+
+def _tw_costs(job: tuple[bytes, I64]) -> F64:
+    """A trip pool task: the trips from the sources `rows` with the road `bits` (packed)."""
+    assert _TW is not None
+    w = _TW[0]
+    bits, rows = job
+    return w.costs(road=_unpack(bits, w.shape), opened=np.zeros(w.shape, dtype=bool), rows=rows)
+
+
+def _tw_fields(job: tuple[bytes, I64]) -> F64:
+    """A trip pool task: per source of `rows` and per ears pixel its least cost from the source's
+    door to the disc about the pixel's centre (TripWorld: `at` its trip pixel, `disc` the
+    offsets), with the road `bits` (packed)."""
+    assert _TW is not None
+    w, at, disc, _ = _TW
+    bits, rows = job
+    f = w.fields(road=_unpack(bits, w.shape), opened=np.zeros(w.shape, dtype=bool), rows=rows)
+    i, j = np.divmod(at, w.shape[1])
+    out = np.full((len(rows), len(at)), np.inf)
+    for di, dj in disc:
+        out = np.minimum(out, f[:, np.clip(i + di, 0, w.shape[0] - 1),
+                                np.clip(j + dj, 0, w.shape[1] - 1)])
+    return out
+
+
+def _tw_local(job: tuple[bytes, I64, float]) -> tuple[I64, I64, F64]:
+    """A trip pool task: per home of `homes` the ears pixels whose disc (as `_tw_fields`') it
+    reaches walking (trip_cost.World.walked, the road `bits`) for at most `limit`, and that cost:
+    (pixel, home, cost) triples."""
+    assert _TW is not None
+    w, _, disc, inv = _TW
+    bits, homes, limit = job
+    key = hashlib.sha1(bits).digest()
+    if key not in _TW_WALK:
+        _TW_WALK.clear()
+        G, idx, door = w.walked(road=_unpack(bits, w.shape), opened=np.zeros(w.shape, dtype=bool))
+        _TW_WALK[key] = (G, np.flatnonzero((idx >= 0).ravel()), door)
+    G, flat, door = _TW_WALK[key]
+    d = dijkstra(G, directed=False, indices=door[homes], limit=limit)
+    n0, n1 = w.shape
+    ps, hs, gs = [], [], []
+    for k, h in enumerate(homes):
+        nodes = np.flatnonzero(np.isfinite(d[k]))
+        ci, cj = np.divmod(flat[nodes], n1)
+        v = d[k, nodes]
+        P, V = [], []
+        for di, dj in disc:
+            p = inv[np.clip(ci + di, 0, n0 - 1) * n1 + np.clip(cj + dj, 0, n1 - 1)]
+            ok = p >= 0
+            P.append(p[ok])
+            V.append(v[ok])
+        Pa, Va = np.concatenate(P), np.concatenate(V)
+        o = np.lexsort((Va, Pa))
+        Pa, Va = Pa[o], Va[o]
+        first = np.ones(len(Pa), dtype=bool)
+        first[1:] = Pa[1:] != Pa[:-1]
+        ps.append(Pa[first])
+        gs.append(Va[first])
+        hs.append(np.full(int(first.sum()), h, dtype=np.int64))
+    return np.concatenate(ps), np.concatenate(hs), np.concatenate(gs)
+
+
+class Local(NamedTuple):
+    """Per ears pixel the homes near it (TripWorld.local): CSR by pixel (ptr), each entry its home
+    and its walking cost to the pixel's disc."""
+    ptr: I64
+    home: I64
+    cost: F64
+
+
+class TripWorld:
+    """The block's trip world for Trips, once a run (EarWorld.trip_world): trip_cost.World (the
+    5810 page's L_T: the same module, so a run crediting L_T credits what the page measures) on
+    the Growth's model's geometry (gap_complex.geometry: the block's local frame, which the page's
+    baseline.npz stores; check `tripframe`), and per trip pixel (flat) the mesh triangle under its
+    centre (-1 off the block): a state's road the pixels whose triangle is grown, its corridors
+    (a footprint under one opened, as the page's carved atoms; the page's corridor is the same
+    triangles' union smoothed by road_simp.SMOOTH_M), nothing else opened. Per ears pixel the trip
+    pixel under its centre (`at`; `inv` its inverse, -1 where no ears pixel's centre lies) and
+    the disc of TRIP_R about a pixel (`disc`, offsets: the screen's); the no-road world's trips
+    (`base`); a pool of forked workers, each the world's copy, solving a batch of roads' trips a
+    chunk of sources a task (no result changes with it), the last batch's kept by road (the built
+    ear's road is the next state's)."""
+
+    def __init__(self, e: EarWorld, params: tc.TripParams, *, workers: int) -> None:
+        geo = e.g.m.geo
+        w = tc.World(boundary=geo.boundary, streets=geo.streets, polys=np.asarray(geo.polys),
+                     params=params)
+        self.world = w
+        pix = params.pixel_m
+        i, j = np.meshgrid(np.arange(w.shape[0]), np.arange(w.shape[1]), indexing="ij")
+        cx = w.lo[0] + (i.ravel() + 0.5) * pix
+        cy = w.lo[1] + (j.ravel() + 0.5) * pix
+        xy = np.column_stack([cx, cy])
+        boundary: Any = geo.boundary
+        shapely.prepare(boundary)
+        inb = shapely.contains_xy(boundary, xy[:, 0], xy[:, 1])
+        self.tri = -np.ones(len(xy), dtype=np.int64)
+        self.tri[inb] = e.locate(xy[inb])
+        ij = np.floor((e.ra.xy - w.lo) / pix).astype(np.int64)
+        self.at = np.asarray(ij[:, 0] * w.shape[1] + ij[:, 1])
+        self.inv = -np.ones(len(xy), dtype=np.int64)
+        self.inv[self.at] = np.arange(len(self.at))
+        r = TRIP_R / pix
+        k = int(np.floor(r))
+        di, dj = np.meshgrid(np.arange(-k, k + 1), np.arange(-k, k + 1), indexing="ij")
+        near = di ** 2 + dj ** 2 <= r * r
+        self.disc = np.column_stack([di[near], dj[near]])
+        self.pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork"),
+                                        initializer=_tw_init,
+                                        initargs=(w, self.at, self.disc, self.inv))
+        self._memo: dict[bytes, F64] = {}
+        [self.base] = self.costs([self.road(np.zeros(e.g.nt, dtype=bool))])
+
+    def road(self, on: B) -> tc.Mask:
+        """The trip raster's road with the triangles `on` grown."""
+        t = self.tri
+        return np.asarray((t >= 0) & on[np.maximum(t, 0)]).reshape(self.world.shape)
+
+    def costs(self, roads: list[tc.Mask]) -> list[F64]:
+        """Per road its trips' costs (every source to every home), the batch solved in the pool;
+        the batch kept for the next (by road)."""
+        keys = [hashlib.sha1(np.packbits(r).tobytes()).digest() for r in roads]
+        todo = {k: r for k, r in zip(keys, roads, strict=True) if k not in self._memo}
+        n = len(self.world.src)
+        jobs = [(np.packbits(r).tobytes(), np.arange(c, min(c + tc.CHUNK, n)))
+                for r in todo.values() for c in range(0, n, tc.CHUNK)]
+        got = iter(self.pool.map(_tw_costs, jobs))
+        memo = {k: self._memo[k] for k in keys if k in self._memo}
+        for k in todo:
+            memo[k] = np.vstack([next(got) for _ in range(0, n, tc.CHUNK)])
+        self._memo = memo
+        return [memo[k] for k in keys]
+
+    def fields(self, road: tc.Mask, rows: I64) -> F64:
+        """(ears pixels, len(rows)): per ears pixel and source of `rows` (positions in the world's
+        src) the source's least cost to the disc of TRIP_R about the pixel's centre."""
+        bits = np.packbits(road).tobytes()
+        jobs = [(bits, rows[c:c + TRIP_FIELD_ROWS]) for c in range(0, len(rows), TRIP_FIELD_ROWS)]
+        return np.ascontiguousarray(np.vstack(list(self.pool.map(_tw_fields, jobs))).T)
+
+    def local(self, road: tc.Mask, *, limit: float) -> Local:
+        """Per ears pixel the homes that reach the disc of TRIP_R about its centre walking (the
+        same passable pixels, every one walked: trip_cost.World.walked) for at most `limit`, and
+        that cost."""
+        bits = np.packbits(road).tobytes()
+        nh = len(self.world.home_xy)
+        jobs = [(bits, np.arange(c, min(c + TRIP_HOME_ROWS, nh)), limit)
+                for c in range(0, nh, TRIP_HOME_ROWS)]
+        got = list(self.pool.map(_tw_local, jobs))
+        p = np.concatenate([x[0] for x in got])
+        o = np.argsort(p, kind="stable")
+        ptr = np.zeros(len(self.at) + 1, dtype=np.int64)
+        ptr[1:] = np.cumsum(np.bincount(p, minlength=len(self.at)))
+        return Local(ptr=ptr, home=np.concatenate([x[1] for x in got])[o],
+                     cost=np.concatenate([x[2] for x in got])[o])
+
+
+@njit(cache=True)
+def _trip_screen(pred: NDArray[np.int32], order: I64, length: F64, F: F64, tg: I64, dss: F64,
+                 Wp: F64, hsrc: I64, lptr: I64, lh: I64, lg: F64, dsh: F64, Wl: F64,
+                 den_pair: float, den_local: float) -> F64:
+    """Per target t of `tg` Trips' screen share of a road along the tree path from the root
+    (order[0]) to t: the trips through it entering at one node of the path and leaving at another
+    (F per node per screen source its cost to the road there; length per node its path length
+    from the root; pred, order a search's tree and settle order, a parent before its children).
+    Two terms (Trips' docstring):
+      local, per screen source s and every home h near the path (lptr, lh, lg: per node the homes
+    that walk to the road there, and the cost), s entering nearer the root: Bl_sh = min over the
+    path's nodes j near h of A_s(j) + length[j] + G_h(j), A_s(j) = min over the path's nodes u to
+    j of F[u, s] - length[u]; sum of Wl[s, h] (dsh[s, h] - Bl_sh)^+ over den_local;
+      pairs, per pair of screen sources (s, s') neither of whose homes (hsrc) is near the path,
+    entering anywhere and leaving anywhere, either way round: sum of Wp[s, s'] (dss[s, s'] -
+    min(B_ss', B_s's))^+ over den_pair, B_ss' = min over the path's nodes j of A_s(j) +
+    length[j] + F[j, s'].
+    One pass down the tree, depth first, only the targets' ancestors visited: A and B a row per
+    depth, Bl and the homes seen in place with an undo log, unwound on the way back up."""
+    n = len(pred)
+    S = F.shape[1]
+    H = dsh.shape[1]
+    m = len(tg)
+    out = np.zeros(m)
+    if m == 0:
+        return out
+    root = order[0]
+    want = np.zeros(n, dtype=np.bool_)
+    tpos = np.full(n, -1, dtype=np.int64)
+    for k in range(m):
+        tpos[tg[k]] = k
+        v = tg[k]
+        while v >= 0 and not want[v]:
+            want[v] = True
+            v = pred[v]
+    depth = np.zeros(n, dtype=np.int64)
+    nch = np.zeros(n + 1, dtype=np.int64)
+    maxd = 0
+    nw = 0
+    for v in order:
+        if not want[v]:
+            continue
+        nw += 1
+        if v == root:
+            continue
+        p = pred[v]
+        depth[v] = depth[p] + 1
+        maxd = max(maxd, depth[v])
+        nch[p + 1] += 1
+    ptr = np.cumsum(nch)
+    ch = np.empty(ptr[n], dtype=np.int64)
+    pos = ptr[:n].copy()
+    for v in order:
+        if want[v] and v != root:
+            p = pred[v]
+            ch[pos[p]] = v
+            pos[p] += 1
+    A = np.empty((maxd + 1, S))
+    Bm = np.empty((maxd + 1, S, S))
+    Bl = dsh.copy()
+    seen = np.zeros(H, dtype=np.int64)
+    lidx = np.empty(1 << 16, dtype=np.int64)
+    lold = np.empty(1 << 16)
+    nlog = 0
+    log_at = np.zeros(maxd + 1, dtype=np.int64)
+    tot_at = np.zeros(maxd + 1)
+    node_at = np.zeros(maxd + 1, dtype=np.int64)
+    tot = 0.0
+    cd = 0
+    stack = np.empty(nw, dtype=np.int64)
+    stack[0] = root
+    top = 1
+    while top > 0:
+        top -= 1
+        v = stack[top]
+        k = depth[v]
+        L = length[v]
+        while cd > k:                         # back up to v's parent: undo the deeper nodes
+            cd -= 1
+            for e in range(nlog - 1, log_at[cd] - 1, -1):
+                Bl[lidx[e] // H, lidx[e] % H] = lold[e]
+            nlog = log_at[cd]
+            u = node_at[cd]
+            for e in range(lptr[u], lptr[u + 1]):
+                seen[lh[e]] -= 1
+            tot = tot_at[cd]
+        log_at[k] = nlog
+        tot_at[k] = tot
+        node_at[k] = v
+        cd = k + 1
+        for s in range(S):
+            a = F[v, s] - L
+            if k > 0 and A[k - 1, s] < a:
+                a = A[k - 1, s]
+            A[k, s] = a
+        for s in range(S):
+            for s2 in range(S):
+                b = A[k, s] + L + F[v, s2]
+                if k > 0 and Bm[k - 1, s, s2] < b:
+                    b = Bm[k - 1, s, s2]
+                Bm[k, s, s2] = b
+        for e in range(lptr[v], lptr[v + 1]):
+            h = lh[e]
+            gh = lg[e]
+            seen[h] += 1
+            for s in range(S):
+                c = A[k, s] + L + gh
+                old = Bl[s, h]
+                if c < old:
+                    if nlog == len(lidx):
+                        bigger = np.empty(2 * nlog, dtype=np.int64)
+                        bigger[:nlog] = lidx
+                        lidx = bigger
+                        bold = np.empty(2 * nlog)
+                        bold[:nlog] = lold
+                        lold = bold
+                    lidx[nlog] = s * H + h
+                    lold[nlog] = old
+                    nlog += 1
+                    Bl[s, h] = c
+                    wt = Wl[s, h]
+                    if wt > 0.0:
+                        dd = dsh[s, h]
+                        tot += wt * (max(0.0, dd - c) - max(0.0, dd - old))
+        if tpos[v] >= 0:
+            pair = 0.0
+            for s in range(S):
+                if seen[hsrc[s]] > 0:
+                    continue
+                for s2 in range(S):
+                    wt = Wp[s, s2]
+                    if wt > 0.0 and seen[hsrc[s2]] == 0:
+                        b = min(Bm[k, s, s2], Bm[k, s2, s])
+                        gap = dss[s, s2] - b
+                        if gap > 0.0:
+                            pair += wt * gap
+            out[tpos[v]] = tot / den_local + pair / den_pair
+        for c in range(ptr[v], ptr[v + 1]):
+            stack[top] = ch[c]
+            top += 1
+    return out
+
+
+@dataclass(frozen=True, kw_only=True)
+class _TripField:
+    tw: TripWorld
+    on: B                     # the state's grown triangles
+    lt: float                 # the state's L_T
+    F: F64                    # (ears pixels, screen): TripWorld.fields at the state
+    hsrc: I64                 # per screen source its home
+    dss: F64                  # (screen, screen): the state's trips between the screen's homes
+    Wp: F64                   # (screen, screen): those pairs' weights (0: a pair L_T leaves out)
+    near: Local               # TripWorld.local at the state
+    dsh: F64                  # (screen, homes): the state's trips from the screen to every home
+    Wl: F64                   # (screen, homes): their weights (0: a pair L_T leaves out)
+    den_pair: float           # sum of Wp times the no-road world's trips
+    den_local: float          # sum of Wl times the no-road world's trips
+    kappa: float              # P per unit of L_T (mu P0)
+
+    def _screen(self, pred: NDArray[np.int32], order: I64, length: F64, F: F64, tg: I64,
+                lc: Local) -> F64:
+        return np.asarray(_trip_screen(pred, order, length, F, tg, self.dss, self.Wp, self.hsrc,
+                                       lc.ptr, lc.home, lc.cost, self.dsh, self.Wl,
+                                       self.den_pair, self.den_local))
+
+    def credits(self, a: int, tg: I64, reach: Reach) -> F64:
+        assert isinstance(reach, _TreeReach)     # Paths refuses Trips with another router
+        return self.kappa * self._screen(reach.pred, reach.order, reach.length(), self.F, tg,
+                                         self.near)
+
+    def screen(self, route: Route) -> float:
+        """The screen's share of one path on its own (a chain: `credits`' pass, check
+        `tripscreen`)."""
+        p = route.path
+        n = len(p)
+        length = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(route.line, axis=0).T))])
+        lo, hi = self.near.ptr[p], self.near.ptr[p + 1]
+        ptr = np.concatenate([[0], np.cumsum(hi - lo)])
+        sel = np.concatenate([np.arange(a, b) for a, b in zip(lo, hi, strict=True)])
+        lc = Local(ptr=ptr, home=self.near.home[sel], cost=self.near.cost[sel])
+        return float(self._screen(np.arange(-1, n - 1, dtype=np.int32), np.arange(n), length,
+                                  np.ascontiguousarray(self.F[p]), np.array([n - 1]), lc)[0])
+
+    def costed(self, ears: list[Ear]) -> list[Ear]:
+        roads = []
+        for q in ears:
+            on2 = self.on.copy()
+            on2[q.tris] = True
+            roads.append(self.tw.road(on2))
+        out = []
+        w = self.tw.world
+        for q, d in zip(ears, self.tw.costs(roads), strict=True):
+            share = w.L_T(d, base=self.tw.base) - self.lt
+            out.append(q._replace(saving=share, credit=self.kappa * share))
+        return out
+
+
+@dataclass(frozen=True, kw_only=True)
+class Trips:
+    """Trip-saving attraction (`tr<mu>x<screen>r<near_m>.<trip params' name>`, owner 2026-12-06:
+    trip greedy, an L_T-native credit and L_T's gaming test): an ear's credit is mu P0 dL_T, dL_T
+    the share of the no-road world's trip cost its corridor saves at the state (trip_cost: the
+    5810 page's L_T, on TripWorld's raster of the same block, `params` its world). So the escape
+    gain and the trip saving are blended (mu 1: a share of trip cost worth as much as the same
+    share of P0), and a large mu is trip greedy. A spur shortens trips (people walk to it): no
+    special case.
+      Exact, for every costed ear (Field.costed: the `pairs` best sources' ears, so the exact
+    stage is picked and judged on it): the trip world solved with the state's road and the ear's
+    corridor, its L_T less the state's (trip_cost.World.L_T: every source, every home).
+      Screen (each source's target among its thousands): on `screen` of the trip world's sources
+    (every k-th of its Morton-ordered ones), per source its cheapest cost at the state to each
+    path pixel's road (TripWorld.fields: the least over the disc of TRIP_R about it), and per
+    target the share of trip cost a road along the search's tree path saves (`_trip_screen`, one
+    pass down the tree per ear source): every home within walking cost walk x near_m of the
+    path (TripWorld.local, walking only) reached from each screen source entering the road
+    nearer the source pixel; and the pairs of screen sources whose homes are not near it, entering
+    and leaving anywhere, either way round. It holds the state's doors and fields fixed, drives
+    the tree's staircase, and a far pair stands for every far home: its agreement with the exact
+    credit is check `tripscreen`'s and NOTES'. Needs a tree search (Grid8)."""
+    mu: float
+    screen: int
+    near_m: float
+    params: tc.TripParams
+
+    def __post_init__(self) -> None:
+        if not self.mu > 0:
+            raise ValueError(f"mu {self.mu}: positive (NoDetour is the term off)")
+        if not 2 <= self.screen <= self.params.sources:
+            raise ValueError(f"screen {self.screen}: 2 to the trip world's {self.params.sources} "
+                             "sources")
+        if not self.near_m > 0:
+            raise ValueError(f"near_m {self.near_m}: positive")
+
+    @property
+    def name(self) -> str:
+        return f"tr{self.mu:g}x{self.screen}r{self.near_m:g}.{self.params.name}"
+
+    def rows(self) -> I64:
+        """The screen's sources (positions in the trip world's src): every k-th."""
+        return np.arange(0, self.params.sources, self.params.sources // self.screen)[:self.screen]
+
+    def field(self, e: EarWorld, *, P0: float) -> Field:
+        tw = e.trip_world(self.params)
+        w = tw.world
+        on = e.g.step >= 0
+        road = tw.road(on)
+        [d] = tw.costs([road])
+        scr = self.rows()
+        hs = w.src[scr]
+        ok = w.pairs(d, base=tw.base)[scr]
+        Wl = np.where(ok, w.weights()[scr], 0.0)
+        Wp = np.ascontiguousarray(Wl[:, hs])
+        return _TripField(tw=tw, on=on, lt=w.L_T(d, base=tw.base), F=tw.fields(road, scr),
+                          hsrc=np.asarray(hs, dtype=np.int64),
+                          dss=np.ascontiguousarray(d[scr][:, hs]), Wp=Wp,
+                          near=tw.local(road, limit=self.params.walk * self.near_m),
+                          dsh=np.ascontiguousarray(d[scr]), Wl=np.ascontiguousarray(Wl),
+                          den_pair=float((Wp * np.where(Wp > 0, tw.base[scr][:, hs], 0.0)).sum()),
+                          den_local=float((Wl * np.where(Wl > 0, tw.base[scr], 0.0)).sum()),
+                          kappa=self.mu * P0)
+
+
 class Routing(NamedTuple):
     """A state's routing (Paths.routing): the Terrain, the sources (sink pixels, one per SRC_M
     square), per pixel its face (pf: before Terrain's own, which drops the faces under face_m2),
@@ -2371,6 +2840,11 @@ class Paths:
     ends: Ends
     attract: Attract
 
+    def __post_init__(self) -> None:
+        if isinstance(self.attract, Trips) and not isinstance(self.router, Grid8):
+            raise ValueError(f"{self.attract.name}: its screen walks a search tree (Grid8's), "
+                             f"not {self.router.name}'s")
+
     @property
     def name(self) -> str:
         return (f"paths.{self.router.name}.b{self.bld:g}.f{self.face_m2:g}.e{self.ear_m:g}"
@@ -2400,12 +2874,14 @@ class Paths:
         return Routing(ter=ter, src=src[np.sort(first)], pf=pf, bnd=bnd, ground=ground,
                        arcs=arcs)
 
+    def field(self, e: EarWorld) -> Field:
+        return self.attract.field(e, P0=e.g.P0)
+
     def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
-             scale: float) -> list[Ear]:
+             scale: float, fld: Field) -> list[Ear]:
         g, ra = e.g, e.ra
         ter, src, pf, bnd, ground, arcs = self.routing(e, faces, gain)
         ring = arcs.ring
-        fld = self.attract.field(e, P0=g.P0)
         # per pool (Ends.pools) the best `pairs` sources so far, best first (a stable sort
         # truncated: the same as every source's sorted and cut once, ties in insertion order),
         # each with its reach
@@ -2450,11 +2926,10 @@ class Paths:
                 continue
             dD, dC = g.costs_of(tris)
             c = float(cost.of(np.array([dD]), np.array([dC]), P0=g.P0)[0])
-            sv, cr = fld.of(rt, spur=spur)
             out.append(Ear(face=int(pf[a]), path=rt.path, line=rt.line, spur=spur, tris=tris,
-                           dD=dD, dC=dC, cost=c, first=float(gain[tris].sum()), saving=sv,
-                           credit=cr, exact=np.nan))
-        return out
+                           dD=dD, dC=dC, cost=c, first=float(gain[tris].sum()), saving=0.0,
+                           credit=0.0, exact=np.nan))
+        return fld.costed(out)
 
 
 def rank(num: F64, cost: F64, length: F64 | None) -> tuple[I64, F64]:
@@ -2717,8 +3192,11 @@ class Divides:
         out.sort(key=lambda o: -o.per_m)
         return out
 
+    def field(self, e: EarWorld) -> Field:
+        return _NoField()
+
     def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
-             scale: float) -> list[Ear]:
+             scale: float, fld: Field) -> list[Ear]:
         return costed(e, self.offers(e, faces, gain)[:self.pairs], gain, cost=cost)
 
 
@@ -3031,7 +3509,9 @@ class Plan:
         m = re.fullmatch(r"ears\.(?:paths\.(?P<router>[a-z0-9]+)\.b(?P<bld>[0-9.]+|inf)"
                          r"\.f(?P<pf>[0-9.]+)\.e(?P<pe>[0-9.]+)"
                          r"\.(?P<ends>loop|spur(?P<lo>[0-9.]+)-(?P<hi>[0-9.]+)(?P<both>\+loop)?)"
-                         r"\.(?:nodt|dt(?P<lam>[0-9.]+))"
+                         r"\.(?:nodt|dt(?P<lam>[0-9.]+)"
+                         r"|tr(?P<mu>[0-9.]+)x(?P<xs>[0-9]+)r(?P<xr>[0-9.]+)\.tc\.w(?P<tw>[0-9.]+)\.s(?P<ts>[0-9]+)"
+                         r"\.m(?P<tm>[0-9.]+)\.b(?P<tb>[0-9.]+)\.p(?P<tp>[0-9.]+))"
                          r"|divides\.p(?P<tau>[0-9.]+)\.f(?P<df>[0-9.]+)\.e(?P<de>[0-9.]+))"
                          r"\.(?:gl(?P<h>[0-9.]+)(?:Croad|k(?P<kappa>[0-9.]+))|k(?P<road>[0-9.]+))"
                          r"\.n(?P<nu>[0-9.e-]+)s(?P<price>[0-9.e-]+)"
@@ -3041,7 +3521,8 @@ class Plan:
                          r"(?:\.S(?P<S>[0-9]+))?", spec)
         if m is None:
             raise SystemExit(f"{spec}: a plan is ears.<paths.<router>.b<bld>.f<face_m2>.e<ear_m>"
-                             ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>>|divides.p<tau>"
+                             ".<loop|spur<min_m>-<max_m>[+loop]>.<nodt|dt<lam>|tr<mu>x<screen>r<near_m>"
+                             ".tc.w<walk>.s<sources>.m<min_m>.b<band_m>.p<pixel_m>>|divides.p<tau>"
                              ".f<face_m2>.e<ear_m>>"
                              ".<gl<h>Croad|gl<h>k<kappa>|k<kappa>>.n<nu>s<price>"
                              ".M<pairs>.<K<exact>|K<spurs>s<loops>l>.D<D>[.S<states>]")
@@ -3053,7 +3534,17 @@ class Plan:
             else:
                 spur = Spur(min_m=float(m["lo"]), max_m=float(m["hi"]))
                 ends = spur if m["both"] is None else SpurAndLoop(spur=spur)
-            att: Attract = NoDetour() if m["lam"] is None else Detour(lam=float(m["lam"]))
+            att: Attract
+            if m["lam"] is not None:
+                att = Detour(lam=float(m["lam"]))
+            elif m["mu"] is not None:
+                att = Trips(mu=float(m["mu"]), screen=int(m["xs"]), near_m=float(m["xr"]),
+                            params=tc.TripParams(walk=float(m["tw"]), sources=int(m["ts"]),
+                                                 min_m=float(m["tm"]),
+                                                 street_band_m=float(m["tb"]),
+                                                 pixel_m=float(m["tp"])))
+            else:
+                att = NoDetour()
             bld = float(m["bld"])
             cands = Paths(router=router_of(m["router"], bld=bld), bld=bld,
                           pairs=int(m["pairs"]), face_m2=float(m["pf"]),
@@ -3280,6 +3771,14 @@ class EarWorld:
         self.u_pix = np.zeros(len(self.ra.tri))
         self.street = np.zeros(g.nt, dtype=bool)
         self.street[g.m.fx.fm.fa[g.m.c.pf]] = True
+        self.trips: dict[tc.TripParams, TripWorld] = {}     # trip_world's, built once a run
+
+    def trip_world(self, params: tc.TripParams) -> TripWorld:
+        """The block's trip world under `params` (Trips), built on first use and kept: a run's
+        resource (its no-road trips, its pool), not a state's."""
+        if params not in self.trips:
+            self.trips[params] = TripWorld(self, params, workers=TRIP_WORKERS)
+        return self.trips[params]
 
     def bounding(self) -> B:
         """Per triangle whether it bounds a face as a road does: the street's faces' triangles
@@ -3459,7 +3958,11 @@ def offer(e: EarWorld, plan: Plan, faces: Face, st: gcl.State, u: F64, *, P: flo
     g = e.g
     gain = plan.world.contrast.gains(g, st, u)
     e.set_u(u)
-    cands = plan.candidates.ears(e, faces, gain, cost=plan.cost, scale=scale)
+    t0 = time.time()
+    fld = plan.candidates.field(e)
+    if time.time() - t0 > 1.0:
+        log(f"  the attraction's field ({time.time() - t0:.1f}s)")
+    cands = plan.candidates.ears(e, faces, gain, cost=plan.cost, scale=scale, fld=fld)
     cands.sort(key=lambda q: -(q.first + scale * q.credit) / q.cost)
     on = g.step >= 0
     mark = int(g.step.max()) + 1
@@ -3585,6 +4088,19 @@ FD_STEP = 1e-6         # roadfirst: the corridor's share of the way to a road (t
                        # 2.1e-2 at 1e-4, 2.7e-3 at 1e-5, 2.8e-4 at 1e-6, 3e-5 at 1e-7)
 TOL_ROADFIRST = 2e-3   # roadfirst: |first order - finite difference| over the finite difference
 TOL_CONDUCT = 1e-6     # conduct: |exact gain - the direct solves' drop| over the drop
+CHECK_TRIPS = ("ears.paths.grid8.b20.f2000.e30.spur10-80.tr1x32r40.tc.w10.s160.m50.b3.p1"
+               ".gl0.25Croad.n2s0.1.M8.K4.D1")   # its trip world the page's (roads5810/trips.py)
+TRIP_EARS = 2          # tripexact, tripscreen: ears built by CHECK_TRIPS before judging
+TOL_TRIP_EXACT = 1e-6  # tripexact: |credit - the page's rasterization's mu P0 dL_T| over the latter
+TRIP_SOURCES = 6       # tripscreen: ear sources judged (evenly through the state's)
+TRIP_TARGETS = 4       # tripscreen: targets per source (drawn from its pool)
+TRIP_SEED = 0          # tripscreen: their draw
+TOL_TRIP_TREE = 1e-9   # tripscreen: |the tree pass's share - the path's own| over the largest share
+TOL_TRIP_RHO = 0.8     # tripscreen: the screen's and the exact shares' rank correlation, at least
+FRAME_KEY = "ears.paths.grid8.b20.f2000.e30.loop.nodt.gl0.25Croad.n2s0.1.M8.K4.D0.15.v4"
+FRAME_RUN = "slider"   # tripframe: the page's run of FRAME_KEY whose frames are judged
+TOL_FRAME_PIX = 0.01   # tripframe: road pixels the two rasters disagree on, over the page's road
+TOL_FRAME_LT = 2e-3    # tripframe: |L_T on the run's road - the page's record|
 
 
 def _horseshoe(arm_m: float, gap_m: float, *, crow: bool) -> tuple[float, float]:
@@ -3723,6 +4239,14 @@ MUTATIONS: dict[str, tuple[str, str]] = {
     "share-radius": ("share = road_share(np.asarray(geo.polys), xy, r=gr.ROAD_W / 2.0)",
                      "share = road_share(np.asarray(geo.polys), xy, r=gr.ROAD_W)"),
     "share-raster": ("tri=tri, bld=bld, share=share,", "tri=tri, bld=bld, share=bld,"),
+    "ear-only": ("            on2 = self.on.copy()\n",
+                 "            on2 = np.zeros_like(self.on)\n"),
+    "ends-only": ("            if k > 0 and A[k - 1, s] < a:\n", "            if k > 0:\n"),
+    "no-along": ("                b = A[k, s] + L + F[v, s2]\n",
+                 "                b = A[k, s] + F[v, s2]\n"),
+    "corner": ("        cx = w.lo[0] + (i.ravel() + 0.5) * pix\n"
+               "        cy = w.lo[1] + (j.ravel() + 0.5) * pix\n",
+               "        cx = w.lo[0] + i.ravel() * pix\n        cy = w.lo[1] + j.ravel() * pix\n"),
     "no-lex": ("                nb = B[v] + _qb(el * 0.5 * (sh[v] + sh[u]))\n",
                "                nb = B[v] + 0.0 * _qb(el * 0.5 * (sh[v] + sh[u]))\n"),
     "length-first": ("""                if nb < B[u] or (nb == B[u] and nl < L[u]):
@@ -4151,7 +4675,7 @@ def names(fault: str | None) -> None:
         raise SystemExit("names' fault: keep")
     ok = True
     specs = [CHECK_PLAN, CHECK_SPUR, CHECK_DETOUR, CHECK_DIVIDES, CHECK_CONDUCT, CHECK_KINDS,
-             CHECK_ROAD]
+             CHECK_ROAD, CHECK_TRIPS]
     specs += [CHECK_PLAN.replace(".grid8.b20.", f".{r.name}.b{b:g}.", 1)
               for b in (0.0, 20.0, np.inf) for r in routers_at(b)
               if (r.name, b) != ("grid8", 20.0)]
@@ -4339,9 +4863,12 @@ class _Offers:
     def pairs(self) -> int:
         return self.inner.pairs
 
+    def field(self, e: EarWorld) -> Field:
+        return self.inner.field(e)
+
     def ears(self, e: EarWorld, faces: Face, gain: F64, *, cost: gr.Cost,
-             scale: float) -> list[Ear]:
-        out = self.inner.ears(e, faces, gain, cost=cost, scale=scale)
+             scale: float, fld: Field) -> list[Ear]:
+        out = self.inner.ears(e, faces, gain, cost=cost, scale=scale, fld=fld)
         ring = e.arcs(faces).ring
         self.offers += [_Offer(ring0=int(ring[q.path[0]]), ring1=int(ring[q.path[-1]]))
                         for q in out]
@@ -4550,7 +5077,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         fc = e.faces()
         cands = Paths(router=Grid8(), bld=20.0, pairs=6, face_m2=2000.0, ear_m=30.0, ends=Loop(),
                       attract=NoDetour()).ears(
-            e, fc, gain, cost=gr.Cost(nu=2.0, price=0.1), scale=0.0)
+            e, fc, gain, cost=gr.Cost(nu=2.0, price=0.1), scale=0.0, fld=_NoField())
         worst = 0.0
         for q in cands[:4]:
             tris = q.tris[g.kt0[q.tris] >= OPEN_KT]
@@ -4584,7 +5111,8 @@ def check(verb: str, bid: str, fault: str | None) -> None:
             for r in routers_at(b):
                 cands = Paths(router=r, bld=b, pairs=4, face_m2=2000.0, ear_m=30.0, ends=Loop(),
                               attract=NoDetour()).ears(
-                    e, fc, g.contrast.gains(g, st, u), cost=gr.Cost(nu=2.0, price=0.1), scale=0.0)
+                    e, fc, g.contrast.gains(g, st, u), cost=gr.Cost(nu=2.0, price=0.1), scale=0.0,
+                    fld=_NoField())
                 ok &= bool(cands)
                 for q in cands[:4]:
                     ideal = shapely.difference(shp.face(q.face), shapely.buffer(
@@ -4620,7 +5148,8 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         u, _ = g.solve(st)
         fc = e.faces()
         spurs = [q for q in plan.candidates.ears(e, fc, g.contrast.gains(g, st, u),
-                                                 cost=plan.cost, scale=0.0) if q.spur]
+                                                 cost=plan.cost, scale=0.0,
+                                                 fld=plan.candidates.field(e)) if q.spur]
         bounding = e.bounding()
         ok = bool(spurs)
         for q in spurs[:SPUR_EARS]:
@@ -4669,7 +5198,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
 
         half = 0.5 if fault == "one-way" else 1.0  # the trips counted from a's side only
         cands = [q for q in pa.ears(e, e.faces(), g.contrast.gains(g, st, u), cost=plan.cost,
-                                    scale=0.0) if not q.spur]
+                                    scale=0.0, fld=fld) if not q.spur]
         judged: list[tuple[str, float, float]] = []
         for q in cands:
             L = float(np.hypot(*np.diff(q.line, axis=0).T).sum())
@@ -4766,7 +5295,7 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         else:
             gain = road.gains(g, st, u) * (-1.0 if fault == "sign" else 1.0)
         cands = plan.candidates.ears(e, e.faces(), road.gains(g, st, u), cost=plan.cost,
-                                     scale=0.0)
+                                     scale=0.0, fld=plan.candidates.field(e))
         worst = 0.0
         for q in cands:
             fd = (P - e.P_whole(on, _Toward(road=road, tris=q.tris, share=FD_STEP))) / FD_STEP
@@ -4815,6 +5344,174 @@ def check(verb: str, bid: str, fault: str | None) -> None:
         raise SystemExit(1)
 
 
+def _trip_state(bid: str) -> tuple[EarWorld, Plan, Trips, Face, gcl.State, F64, float]:
+    """CHECK_TRIPS's world after TRIP_EARS ears: (world, plan, its Trips, faces, state, u, P)."""
+    plan = Plan.of(CHECK_TRIPS)
+    pa = plan.candidates
+    assert isinstance(pa, Paths) and isinstance(pa.attract, Trips)
+    e = _short(bid, TRIP_EARS, spec=CHECK_TRIPS)
+    g = e.g
+    on = g.step >= 0
+    st = g.state(on)
+    u, Ps = g.solve(st)
+    return e, plan, pa.attract, e.faces(), st, u, plan.world.judge(e, on, P=Ps)
+
+
+def _ranks(x: F64) -> F64:
+    r = np.empty(len(x))
+    r[np.argsort(x, kind="stable")] = np.arange(len(x))
+    return r
+
+
+def trip_check(verb: str, bid: str, fault: str | None) -> None:
+    """tripexact: after TRIP_EARS ears of CHECK_TRIPS, the exact stage's ears' credits (offer:
+      Field.exact, the pool's solves on TripWorld's triangle raster) against mu P0 times the L_T
+      difference trip_cost computes on its own: each road the union of its grown triangles
+      rasterized as the page rasterizes a corridor (World.raster), World.trips and World.score,
+      within TOL_TRIP_EXACT relative. Fault `ear-only` (the ear's world without the state's
+      roads) fails it.
+    tripscreen: on that state, TRIP_TARGETS targets drawn from each of TRIP_SOURCES ear sources'
+      pools: the screen's share by the tree pass (Field.credits) equals the path's own pass
+      (Field.of) within TOL_TRIP_TREE of the largest, and its rank correlation with the exact
+      share (Field.exact) is TOL_TRIP_RHO or more. Faults (mutations) `ends-only` (a road entered
+      at its source end only) and `no-along` (the drive along the road free) fail it.
+    tripframe (a block with the build-out page's frames: 5810): TripWorld's trip world equals the
+      page's (trip_cost.World on baseline.npz's geometry: its origin, shape, block, street,
+      footprints, homes and sources), and on the page's run FRAME_RUN of FRAME_KEY at every stop
+      the run's road (TripWorld.road of its tri_step prefix) and the page's (its corridor
+      rasterized) disagree on at most TOL_FRAME_PIX of the page's road pixels, and L_T on the
+      run's road is the page's record within TOL_FRAME_LT. Fault `corner` (TripWorld's pixels
+      located at their lower corners, not their centres) fails it."""
+    if fault in MUTATIONS:
+        print(f"{verb} {bid}: mutant {fault}")
+        _mutant(fault).trip_check(verb, bid, None)
+        return
+    if fault is not None:
+        raise SystemExit(f"{verb}'s faults: ear-only (tripexact), ends-only|no-along "
+                         "(tripscreen), corner (tripframe)")
+    log = lambda m: print(m, flush=True)  # noqa: E731
+    if verb == "tripexact":
+        e, plan, att, faces, st, u, P = _trip_state(bid)
+        g = e.g
+        on = g.step >= 0
+        off = offer(e, plan, faces, st, u, P=P, scale=0.0, log=log)
+        geo = g.m.geo
+        w = tc.World(boundary=geo.boundary, streets=geo.streets, polys=np.asarray(geo.polys),
+                     params=att.params)
+        base = w.none()
+        fm = g.m.fx.fm
+        no = np.zeros(w.shape, dtype=bool)
+
+        def lt(grown: B) -> float:
+            road = w.raster(shapely.union_all(shapely.polygons(fm.xy[fm.tri[grown]])))
+            return w.score(w.trips(road=road, opened=no), base=base).L_T
+
+        l0 = lt(on)
+        worst = 0.0
+        for x in off.scored:
+            q = x.ear
+            on2 = on.copy()
+            on2[q.tris] = True
+            want = att.mu * g.P0 * (lt(on2) - l0)
+            rel = abs(q.credit - want) / abs(want)
+            worst = max(worst, rel)
+            print(f"  {'spur' if q.spur else 'loop'} of {len(q.tris)} triangles: dL_T "
+                  f"{q.saving:.6f}, credit {q.credit:.6e}, the page's {want:.6e}, rel {rel:.2e}")
+        ok = len(off.scored) > 0 and worst <= TOL_TRIP_EXACT
+        print(f"tripexact {bid}: state L_T {l0:.4f}, {len(off.scored)} ears, worst rel {worst:.2e} "
+              f"(tol {TOL_TRIP_EXACT:g}) -> {'PASS' if ok else 'FAIL'}")
+    elif verb == "tripscreen":
+        e, plan, att, faces, st, u, P = _trip_state(bid)
+        pa = plan.candidates
+        assert isinstance(pa, Paths)
+        g, ra = e.g, e.ra
+        gain = g.contrast.gains(g, st, u)
+        fld = pa.field(e)
+        assert isinstance(fld, _TripField)
+        ter, src, pf, bnd, ground, arcs = pa.routing(e, faces, gain)
+        rng = np.random.default_rng(TRIP_SEED)
+        some = src[np.linspace(0, len(src) - 1, TRIP_SOURCES).astype(np.int64)]
+        tree: list[float] = []
+        chain: list[float] = []
+        judged: list[Ear] = []
+        for reach in pa.router.reaches(ter, some):
+            a = reach.src
+            crow = np.hypot(*(ra.xy - ra.xy[a]).T)
+            own = bnd & (arcs.ring == arcs.ring[a])
+            pool = np.zeros(len(crow), dtype=bool)
+            for mask in pa.ends.pools(own, ground, crow, ear_m=pa.ear_m):
+                pool |= mask
+            tg = np.flatnonzero(pool & np.isfinite(reach.cost) & (pf == pf[a]))
+            tg = np.sort(rng.choice(tg, size=min(TRIP_TARGETS, len(tg)), replace=False))
+            cr = fld.credits(int(a), tg, reach)
+            for t, c in zip(tg, cr, strict=True):
+                rt = reach.route(int(t))
+                spur = not bool(bnd[t])
+                tree.append(c / fld.kappa)
+                chain.append(fld.screen(rt))
+                judged.append(Ear(face=int(pf[a]), path=rt.path, line=rt.line, spur=spur,
+                                  tris=e.corridor(rt.line, spur=spur), dD=0.0, dC=0.0, cost=1.0,
+                                  first=0.0, saving=0.0, credit=0.0, exact=np.nan))
+        exact = np.array([q.saving for q in fld.costed(judged)])
+        tr, ch = np.array(tree), np.array(chain)
+        gap = float(np.abs(tr - ch).max() / np.abs(ch).max())
+        rho = float(np.corrcoef(_ranks(ch), _ranks(exact))[0, 1])
+        for q, c, ex in zip(judged, ch, exact, strict=True):
+            L = float(np.hypot(*np.diff(q.line, axis=0).T).sum())
+            print(f"  {'spur' if q.spur else 'loop'} of {L:.0f} m: screen {c:.5f}, exact "
+                  f"{ex:.5f}")
+        ok = gap <= TOL_TRIP_TREE and rho >= TOL_TRIP_RHO
+        print(f"tripscreen {bid}: {len(judged)} paths, tree against path {gap:.2e} (tol "
+              f"{TOL_TRIP_TREE:g}), rank correlation {rho:.3f} (at least {TOL_TRIP_RHO:g}), "
+              f"median exact / screen {np.median(exact / ch):.3f} -> {'PASS' if ok else 'FAIL'}")
+    elif verb == "tripframe":
+        sys.path.insert(0, str(HERE / "atlas"))
+        from block_site import Site  # noqa: PLC0415
+        site = Site.of(bid)
+        params = Plan.of(CHECK_TRIPS).candidates.attract.params   # type: ignore[attr-defined]
+        b = np.load(site.data / "baseline.npz", allow_pickle=True)   # the page's: WKB objects
+        [boundary] = shapely.from_wkb(b["boundary"])
+        [streets] = shapely.from_wkb(b["streets"])
+        page = tc.World(boundary=boundary, streets=streets, polys=shapely.from_wkb(b["polys"]),
+                        params=params)
+        e = world_of(bid, gr.GroundedLeak(h=0.25), device="cpu")
+        tw = e.trip_world(params)
+        w = tw.world
+        ok = True
+        for what, x, y in (("origin", w.lo, page.lo), ("shape", np.array(w.shape),
+                                                       np.array(page.shape)),
+                           ("block", w.inside, page.inside), ("street", w.street, page.street),
+                           ("footprints", w.built, page.built), ("homes", w.home_xy, page.home_xy),
+                           ("sources", w.src, page.src)):
+            same = x.shape == y.shape and bool(np.array_equal(x, y))
+            ok &= same
+            print(f"  {what}: {'the same' if same else 'DIFFERS'}")
+        d = np.load(site.networks / f"{FRAME_KEY}_{FRAME_RUN}.npz", allow_pickle=True)
+        rec = json.loads((site.networks / f"{FRAME_KEY}_{FRAME_RUN}_trips.json").read_text())
+        if rec["name"] != params.name:
+            raise SystemExit(f"the page's record is {rec['name']}, the check plan's {params.name}")
+        step = pd.read_parquet(gr.OUT / bid / FRAME_KEY / "tri_step.parquet").step.to_numpy()
+        worst_pix = worst_lt = 0.0
+        for mm in [int(x) for x in d["stops"]]:
+            [cor] = shapely.from_wkb(d[f"corridor_{mm}"])
+            rp = page.raster(cor)
+            re_ = tw.road((step >= 0) & (step < mm))
+            pix = float((rp ^ re_).sum() / rp.sum())
+            [cost] = tw.costs([re_])
+            lt_run = w.L_T(cost, base=tw.base)
+            dl = abs(lt_run - float(rec["stops"][str(mm)]["L_T"]))
+            worst_pix, worst_lt = max(worst_pix, pix), max(worst_lt, dl)
+            print(f"  stop {mm}: road pixels {int(rp.sum())}, disagreeing {pix:.4f}; L_T "
+                  f"{lt_run:.4f}, the page's {rec['stops'][str(mm)]['L_T']:.4f}")
+        ok &= worst_pix <= TOL_FRAME_PIX and worst_lt <= TOL_FRAME_LT
+        print(f"tripframe {bid}: worst disagreement {worst_pix:.4f} (tol {TOL_FRAME_PIX:g}), worst "
+              f"|dL_T| {worst_lt:.2e} (tol {TOL_FRAME_LT:g}) -> {'PASS' if ok else 'FAIL'}")
+    else:
+        raise SystemExit(__doc__)
+    if not ok:
+        raise SystemExit(1)
+
+
 def main(argv: list[str]) -> None:
     if len(argv) in (3, 4) and argv[0] == "run":
         # the device at the edge: cpu unless `gpu` is given (no result changes with it)
@@ -4833,6 +5530,9 @@ def main(argv: list[str]) -> None:
         binf_check(argv[2], argv[3] if len(argv) == 4 else None)
     elif len(argv) in (3, 4) and argv[:2] == ["check", "limit"]:
         limit_check(argv[2], argv[3] if len(argv) == 4 else None)
+    elif len(argv) in (3, 4) and argv[0] == "check" and argv[1] in ("tripexact", "tripscreen",
+                                                                     "tripframe"):
+        trip_check(argv[1], argv[2], argv[3] if len(argv) == 4 else None)
     elif len(argv) in (3, 4) and argv[:2] == ["check", "router"]:
         router_check(argv[2], argv[3] if len(argv) == 4 else None)
     elif len(argv) in (3, 4) and argv[0] == "check":

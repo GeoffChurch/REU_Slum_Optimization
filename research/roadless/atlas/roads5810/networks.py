@@ -687,9 +687,13 @@ class Growth:
 
 class Ears:
     """An ears.py run (growth.py's rows): its chart class and words by its candidates and, for
-    paths, where they may end (ears.Ends); a path run with an attraction (ears.Detour) has no
-    words yet and is refused."""
+    paths, where they may end (ears.Ends) and what is credited beside P (ears.Attract: Detour's
+    detour saving, Trips' trip cost saved), each attraction a class of its own (ATTRACT_CLS)."""
     SPUR_CLS = {(10.0, 30.0): "es30", (10.0, 80.0): "es80"}    # a spur's (min_m, max_m) -> class
+    # (the ends' class, the attraction's token) -> class: index.html's .edt, .etb, .etr
+    ATTRACT_CLS = {("es80", "dt0.1"): "edt",
+                   ("es80", "tr1x32r40.tc.w10.s160.m50.b3.p1"): "etb",
+                   ("es80", "tr10x32r40.tc.w10.s160.m50.b3.p1"): "etr"}
 
     def __init__(self, plan: str) -> None:
         import ears  # noqa: PLC0415  (its own study, still changing: imported only for its runs)
@@ -699,10 +703,8 @@ class Ears:
             raise SystemExit(f"{plan}: ears.Plan names it {self.p.name}")
         paths = "the cheapest paths from one face's edge back to it"
         loops = "refusing one that does not split its face, so every road lies on a loop"
+        self.credit = ""
         match self.p.candidates:
-            case ears.Paths(attract=a) if not isinstance(a, ears.NoDetour):
-                raise SystemExit(f"{plan}: no page words for an attraction ({a}: the words say "
-                                 "the road lowers P most per cost, nothing credited)")
             case ears.Divides():
                 self.cls, self.name = "eard", "ears, divides"
                 self.among = "the divides of the escape potential across a face"
@@ -723,10 +725,32 @@ class Ears:
                              "still close a face where it ends near another road)")
             case c:
                 raise SystemExit(f"{plan}: no page style for ears' {c.name} (Ears)")
+        match self.p.candidates:
+            case ears.Paths(attract=ears.NoDetour()) | ears.Divides():
+                return
+            case ears.Paths(attract=a):
+                cls = self.ATTRACT_CLS.get((self.cls, a.name))
+                if cls is None:
+                    raise SystemExit(f"{plan}: no page style for {a.name} with {self.cls} "
+                                     "(Ears.ATTRACT_CLS)")
+                self.cls = cls
+        match a:
+            case ears.Detour(lam=lam):
+                self.name += f", detour credit λ {lam:g}"
+                self.credit = (f", plus {lam:g} of the baseline's P per mean street-only trip "
+                               "length of detour the road saves along the network")
+            case ears.Trips(mu=mu):
+                self.name += f", trip credit μ {mu:g}"
+                self.credit = (f", plus {mu:g} times the baseline's P per unit of the share of "
+                               "shortest-path trip cost it saves (L_T, each candidate solved "
+                               "exactly)")
+            case _:
+                raise SystemExit(f"{plan}: no page words for {a.name} (Ears)")
 
     def entry(self) -> Entry:
-        how = (f"Reblocks by ears: each step builds, among {self.among}, the road that lowers P "
-               f"most per cost (displacement, and {price_words(self.p.cost.price)}), "
+        how = (f"Reblocks by ears: each step builds, among {self.among}, the road that lowers P"
+               f"{self.credit + ',' if self.credit else ''} most per cost (displacement, and "
+               f"{price_words(self.p.cost.price)}), "
                f"{self.ends}; grown grounded, carved here as an ordinary road at ten times.")
         return Entry(key=self.plan, name=self.name, how=how, cls=self.cls, dot="lkd",
                      label=self.name)
