@@ -5394,7 +5394,7 @@ def _ranks(x: F64) -> F64:
 
 def trip_check(verb: str, bid: str, fault: str | None) -> None:
     """tripexact: after TRIP_EARS ears of CHECK_TRIPS, the exact stage's ears' credits (offer:
-      Field.exact, the pool's solves on TripWorld's triangle raster) against mu P0 times the L_T
+      Field.costed, the pool's solves on TripWorld's triangle raster) against mu P0 times the L_T
       difference trip_cost computes on its own: each road the union of its grown triangles
       rasterized as the page rasterizes a corridor (World.raster), World.trips and World.score,
       within TOL_TRIP_EXACT relative. Fault `ear-only` (the ear's world without the state's
