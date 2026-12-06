@@ -2730,6 +2730,32 @@ class _TripField:
         return float(self._screen(np.arange(-1, n - 1, dtype=np.int32), np.arange(n), length,
                                   np.ascontiguousarray(self.F[p]), np.array([n - 1]), lc)[0])
 
+    def brute(self, route: Route) -> float:
+        """`screen`'s share of one path by enumeration (check `tripscreen`): every entry node i and
+        exit node j >= i of the path, F[i] + length[j] - length[i] + (F[j] or a near home's walk
+        there), no running minimum."""
+        p = route.path
+        n = len(p)
+        L = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(route.line, axis=0).T))])
+        F = self.F[p]                                       # (n, S)
+        enter = np.array([(F[:j + 1] - L[:j + 1, None]).min(axis=0) for j in range(n)])
+        B = np.full(self.dss.shape, np.inf)                 # pairs: s enters, s' leaves later
+        for j in range(n):
+            B = np.minimum(B, enter[j][:, None] + L[j] + F[j][None, :])
+        Bl = self.dsh.copy()
+        near = np.zeros(self.dsh.shape[1], dtype=bool)
+        for j in range(n):
+            a, b = self.near.ptr[p[j]], self.near.ptr[p[j] + 1]
+            h, g = self.near.home[a:b], self.near.cost[a:b]
+            near[h] = True
+            Bl[:, h] = np.minimum(Bl[:, h], enter[j][:, None] + L[j] + g[None, :])
+        far = ~near[self.hsrc]
+        both = far[:, None] & far[None, :] & (self.Wp > 0)
+        pair = np.where(both, np.maximum(self.dss - np.minimum(B, B.T), 0.0), 0.0)
+        loc = np.where(self.Wl > 0, np.maximum(self.dsh - Bl, 0.0), 0.0)
+        return float((self.Wl * loc).sum() / self.den_local
+                     + (np.where(both, self.Wp, 0.0) * pair).sum() / self.den_pair)
+
     def costed(self, ears: list[Ear]) -> list[Ear]:
         roads = []
         for q in ears:
@@ -4099,8 +4125,11 @@ TOL_TRIP_TREE = 1e-9   # tripscreen: |the tree pass's share - the path's own| ov
 TOL_TRIP_RHO = 0.8     # tripscreen: the screen's and the exact shares' rank correlation, at least
 FRAME_KEY = "ears.paths.grid8.b20.f2000.e30.loop.nodt.gl0.25Croad.n2s0.1.M8.K4.D0.15.v4"
 FRAME_RUN = "slider"   # tripframe: the page's run of FRAME_KEY whose frames are judged
-TOL_FRAME_PIX = 0.01   # tripframe: road pixels the two rasters disagree on, over the page's road
-TOL_FRAME_LT = 2e-3    # tripframe: |L_T on the run's road - the page's record|
+TOL_FRAME_PIX = 0.03   # tripframe: road pixels the two rasters disagree on, over the page's road
+                       # (5810's loops: 0.013 -- 0.016, the page's smoothed, grid-snapped union's
+                       # edge against the triangles' own)
+TOL_FRAME_LT = 5e-4    # tripframe: |L_T on the run's road - the page's record| (5810's loops: at
+                       # most 1.1e-4 over its 15 stops)
 
 
 def _horseshoe(arm_m: float, gap_m: float, *, crow: bool) -> tuple[float, float]:
@@ -5372,9 +5401,11 @@ def trip_check(verb: str, bid: str, fault: str | None) -> None:
       roads) fails it.
     tripscreen: on that state, TRIP_TARGETS targets drawn from each of TRIP_SOURCES ear sources'
       pools: the screen's share by the tree pass (Field.credits) equals the path's own pass
-      (Field.of) within TOL_TRIP_TREE of the largest, and its rank correlation with the exact
-      share (Field.exact) is TOL_TRIP_RHO or more. Faults (mutations) `ends-only` (a road entered
-      at its source end only) and `no-along` (the drive along the road free) fail it.
+      (_TripField.screen) and that equals the screen's model enumerated (_TripField.brute: every
+      entry and exit, no running minimum) within TOL_TRIP_TREE of the largest, and its rank
+      correlation with the exact share (Field.costed) is TOL_TRIP_RHO or more. Faults (mutations)
+      `ends-only` (a road entered at its source end only) and `no-along` (the drive along the
+      road free) fail it.
     tripframe (a block with the build-out page's frames: 5810): TripWorld's trip world equals the
       page's (trip_cost.World on baseline.npz's geometry: its origin, shape, block, street,
       footprints, homes and sources), and on the page's run FRAME_RUN of FRAME_KEY at every stop
@@ -5433,6 +5464,7 @@ def trip_check(verb: str, bid: str, fault: str | None) -> None:
         some = src[np.linspace(0, len(src) - 1, TRIP_SOURCES).astype(np.int64)]
         tree: list[float] = []
         chain: list[float] = []
+        brute: list[float] = []
         judged: list[Ear] = []
         for reach in pa.router.reaches(ter, some):
             a = reach.src
@@ -5449,23 +5481,26 @@ def trip_check(verb: str, bid: str, fault: str | None) -> None:
                 spur = not bool(bnd[t])
                 tree.append(c / fld.kappa)
                 chain.append(fld.screen(rt))
+                brute.append(fld.brute(rt))
                 judged.append(Ear(face=int(pf[a]), path=rt.path, line=rt.line, spur=spur,
                                   tris=e.corridor(rt.line, spur=spur), dD=0.0, dC=0.0, cost=1.0,
                                   first=0.0, saving=0.0, credit=0.0, exact=np.nan))
         exact = np.array([q.saving for q in fld.costed(judged)])
         tr, ch = np.array(tree), np.array(chain)
         gap = float(np.abs(tr - ch).max() / np.abs(ch).max())
+        gap_b = float(np.abs(np.array(brute) - ch).max() / np.abs(ch).max())
         rho = float(np.corrcoef(_ranks(ch), _ranks(exact))[0, 1])
         for q, c, ex in zip(judged, ch, exact, strict=True):
             L = float(np.hypot(*np.diff(q.line, axis=0).T).sum())
             print(f"  {'spur' if q.spur else 'loop'} of {L:.0f} m: screen {c:.5f}, exact "
                   f"{ex:.5f}")
-        ok = gap <= TOL_TRIP_TREE and rho >= TOL_TRIP_RHO
-        print(f"tripscreen {bid}: {len(judged)} paths, tree against path {gap:.2e} (tol "
-              f"{TOL_TRIP_TREE:g}), rank correlation {rho:.3f} (at least {TOL_TRIP_RHO:g}), "
+        ok = gap <= TOL_TRIP_TREE and gap_b <= TOL_TRIP_TREE and rho >= TOL_TRIP_RHO
+        print(f"tripscreen {bid}: {len(judged)} paths, tree against path {gap:.2e}, path against "
+              f"enumeration {gap_b:.2e} (tol {TOL_TRIP_TREE:g}), rank correlation {rho:.3f} "
+              f"(at least {TOL_TRIP_RHO:g}), "
               f"median exact / screen {np.median(exact / ch):.3f} -> {'PASS' if ok else 'FAIL'}")
     elif verb == "tripframe":
-        sys.path.insert(0, str(HERE / "atlas"))
+        sys.path.insert(0, str(Path(common.__file__).parent / "atlas"))   # HERE's in a mutant
         from block_site import Site  # noqa: PLC0415
         site = Site.of(bid)
         params = Plan.of(CHECK_TRIPS).candidates.attract.params   # type: ignore[attr-defined]
