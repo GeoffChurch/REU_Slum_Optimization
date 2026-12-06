@@ -75,7 +75,7 @@ from reblock import render as reblock_render  # noqa: E402  (the context layer, 
 rnd = render.rnd
 PLATES = HERE / "plates"                 # git-ignored: everything this script writes
 FRAMES = PLATES / "frames"               # full-size plates: FRAMES/<block>/<stem>_<frame>.webp
-WIDTH = 800                              # px: a plate's width (roads5810's artifact.WIDTH)
+WIDTH = 800                              # px: a plate's width
 QUALITY = 80                             # lossy WebP's
 
 

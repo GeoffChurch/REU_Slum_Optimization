@@ -4,8 +4,8 @@ SIMP's answers (road_simp.py rev 8, `.cjoint`), the partition SIMP's (partition.
 templates' (templates.py). Each is read from its study's rows into a compute.Network and built
 out like the page's other networks: its frames' rasters, lenses, escape times and sheets
 (compute.frames_of: one heavy process, ~9 GB a carved mesh on 5810), their trip costs (trips.py),
-its plates (render.py's), its page rows (DATA: f, D, n, km, LP, C, LT) and entries (NETS, CLASS,
-DOT, KEY, POINTS), then the artifact (artifact.py).
+its plates (render.py's), and its page rows (DATA: f, D, n, km, LP, C, LT) and entries (NETS,
+CLASS, DOT, KEY, POINTS).
 
 A family (Family, a Strategy, chosen on the command line) names the method, styles it and builds
 its source (Source, a Strategy):
@@ -40,7 +40,7 @@ junctions, as road_simp's roads answer is read), km their length. C is sheet.add
 sheet less its own mesh's baseline), LT trips.lt_of's (the trip cost its ground saves).
 
     S=research/roadless/atlas/roads5810/networks.py    # from the repo root, PYTHONPATH=.
-    uv run python $S add <family> <spec..>             # frames, trips, plates, page, artifact.py
+    uv run python $S add <family> <spec..>             # frames, trips, plates, page
     uv run python $S frames|trips|plates|page <family> <spec..>
     uv run python $S ready                             # finished runs not yet on the page
     uv run python $S drop <key>                        # a superseded method off the page
@@ -113,7 +113,6 @@ from numpy.typing import NDArray
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import artifact  # noqa: E402
 import compute as cp  # noqa: E402
 import growth as gr  # noqa: E402
 import local  # noqa: E402
@@ -619,7 +618,7 @@ class AnswerSource:
 
 class Entry(NamedTuple):
     """A method on the page: its DATA key (and plates' stem), dropdown name, how it works (one
-    sentence, NETS), chart class (CLASS: unique, the artifact's sprite sheets are named by it),
+    sentence, NETS), chart class (CLASS: unique, a line's CSS class),
     dot class (DOT, a line's), key label (KEY)."""
     key: str
     name: str
@@ -986,7 +985,7 @@ def keyed(key: list[list[str]], item: list[str]) -> list[list[str]]:
 def drop(key: str) -> None:
     """A method off the page (a run superseded: the no-legacy rule): its rows and entries out of
     every table of index.html (its KEY item by its class), its frames' files (PAGE.networks) and
-    its plates deleted. Then `add` its successor and artifact.py."""
+    its plates deleted. Then `add` its successor."""
     path = HERE / "index.html"
     html = path.read_text()
     tables = {v: local.js(html, v) for v in ("DATA", "NETS", "CLASS", "DOT", "KEY", "POINTS")}
@@ -1081,7 +1080,6 @@ def main(argv: list[str]) -> None:
             trip_costs(fam)
             plates(fam)
             page(fam)
-            artifact.main()
         case _:
             raise SystemExit(__doc__)
 

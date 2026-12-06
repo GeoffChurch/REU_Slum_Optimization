@@ -1,5 +1,5 @@
-"""The "5810 Build-out" page to open straight from disk: plates/index.html, index.html with the
-doctype and head the artifact host adds, beside every plate the page names (render.py's PLATES:
+"""The "5810 Build-out" page to open straight from disk: plates/index.html, index.html with a
+doctype and head, beside every plate the page names (render.py's PLATES:
 the frames of each network in DATA and each clearing in CDATA, the baselines, the colour bars,
 the gallery). Refuses when a named plate is missing. Rerun after editing index.html.
 
