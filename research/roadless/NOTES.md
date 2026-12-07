@@ -11755,3 +11755,44 @@ CPU's: each state's P within 8e-11 relative of the stored run's, and the picked 
 within 9e-9. So the device stays out of the run's name. Projected full run (230 steps): about
 230 x 24 s + 70 s, near 1.6 h, against 17:05 h on orion's CPU and about 10 h on one local core.
 Not launched; the owner decides.
+
+### Trip greedy on 5810: Trips mu 10 and mu 1 against loops, Detour and growth (2026-12-07)
+
+Shock Reblock's spur10-80 paths with the Trips attraction (`tr<mu>x32r40.tc.w10.s160.m50.b3.p1`:
+each ear credited mu P0 dL_T, the costed ears' L_T solved exactly), run to D 0.15 on one local core
+each: mu 10 697 ears in 99,976 s (27.8 h, past the 12 h budget), mu 1 372 ears in 54,155 s (15.0 h,
+also past it); L_P at the run's end (eps world) 0.9880 and 0.9922, 42 and 51 faces. Both on the
+page (`networks.py add ears`: mu 10 1,592 s, frames 1,403 s, peak 13.0 GB; mu 1 1,271 s, 1,086 s,
+12.2 GB). The page's frames at the slider's 5 / 10 / 15% (.superpowers/sdd/2026-12-06-trips/
+table.py; L_T at W 10 with its error, coverage and shape from trips.py's records; L_E the escape
+note's every home's cheapest trip to the street):
+
+| network | D | L_P | L_T (err) | coverage | shape | L_E |
+|---|---|---|---|---|---|---|
+| shipped loops | .0545 / .1004 / .1502 | .538 / .628 / .679 | .620 (.000) / .658 (.004) / .678 (.004) | .684 / .716 / .731 | .832 / .831 / .833 | .701 / .754 / .777 |
+| spurs (no credit) | .0500 / .1006 / .1501 | .454 / .525 / .584 | .566 (.001) / .609 (.002) / .639 (.005) | .676 / .716 / .739 | .747 / .725 / .724 | .669 / .723 / .749 |
+| Detour dt0.1 | .0506 / .1015 / .1505 | .506 / .610 / .654 | .605 (.004) / .659 (.006) / .689 (.004) | .658 / .706 / .731 | .867 / .864 / .864 | .680 / .749 / .780 |
+| Trips mu 1 | .0507 / .1004 / .1508 | .481 / .549 / .610 | .604 (.005) / .653 (.007) / .683 (.006) | .673 / .714 / .737 | .826 / .823 / .828 | .693 / .743 / .772 |
+| Trips mu 10 | .0502 / .1001 / .1510 | .434 / .527 / .575 | .607 (.007) / .654 (.006) / .676 (.007) | .674 / .713 / .729 | .830 / .830 / .836 | .676 / .726 / .756 |
+| k10 growth | .0511 / .1001 / .1511 | .572 / .806 / .865 | .262 (.002) / .501 (.001) / .592 (.007) | .408 / .675 / .743 | .802 / .652 / .630 | .421 / .722 / .799 |
+
+- Greedy on L_T does not beat the loops or Detour on L_T: both Trips runs are within the error of
+  them at every budget (at 15%: .683 and .676 against Detour's .689 and the loops' .678), and below
+  them on L_P (mu 1 by .03 -- .08, mu 10 by .07 -- .10); on L_E mu 1 is within .013 of them, mu 10
+  .02 -- .03 below. Over the uncredited spurs they gain .04 L_T
+  at every budget, about what Detour gains. mu 10 is no better than mu 1 on L_T and worse on L_P.
+- Gaming, on the plates (`_100_network` and `_150_network`): many tiny ears, and stub fans. To D
+  0.15 mu 10 builds 693 ears (the loops 87, Detour 137), 97% spurs, the median spur 11 m against
+  a 10 m floor, 526 of them under 15 m; mu 1 367 ears, 95% spurs, median 12 m, 224 under 15 m
+  (at 10%: 449 and 165 ears, 332 and 71 short spurs). The short spurs sit side by side along a few
+  corridors (the diagonal through the west and centre, the strip under the railway) and thicken
+  them into ragged bands 20 -- 40 m wide lined with destroyed buildings, which read as parallel
+  duplicates but are stubs: each paves 7 m x 10 m beside dense homes, turning their walk to the
+  road into road. They are not stubs to doors: their ends lie a median 3.8 m (mu 10) and 3.6 m
+  (mu 1) from a footprint, farther than a random open-ground point (2.2 m), 8% within 1 m, none
+  inside one. mu 1's plates show the fans too, thinner and fewer than mu 10's.
+- Reading (*argued*): L_T can be bought a pixel of walking at a time by paving beside homes, and
+  a larger mu buys more of it; at this budget the purchase is worth no more L_T than the loops'
+  or Detour's networks, so it is not a hole that lifts L_T past them, but a greedy aimed at L_T
+  finds it first. A floor on a spur's length well above 10 m (or a spur charged its corridor's
+  walking pixels) is the change that would test whether the Trips credit then builds loops.
