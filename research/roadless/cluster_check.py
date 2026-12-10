@@ -164,8 +164,8 @@ def check_cpu(ids: list[str], items: list[str]) -> None:
             argv = ["submit", "cpu", "guard", "--dry", *pin, "--gpus", str(at_once), *common]
             args, plan, arrays = _plan(argv, tmp / "work", sha=SHA)
             [a] = arrays
-            text = script(PROJECT, "guard", SHA, a, plan.resources, plan.prelude, args.gpus, env,
-                          named="guard")
+            text = script(PROJECT, "guard", SHA, a, plan.resources, prelude=plan.prelude,
+                          gpus=args.gpus, env=env, named="guard")
             head = [ln for ln in text.splitlines() if ln.startswith("#SBATCH")]
             want = {"#SBATCH --cpus-per-task=1", "#SBATCH --mem=4G",
                     f"#SBATCH --array=0-{len(ids) * len(items) - 1}%{at_once}"}

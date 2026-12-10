@@ -131,7 +131,7 @@ build-constraint-dependencies = ["hatchling==1.32.0"]
 
 [tool.uv.sources]
 topology = { path = "ext/topology", editable = true }
-cluster_submit = { git = "https://github.com/GeoffChurch/cluster_submit.git", rev = "5ba1cb09090e9fe6f2ea35eb0498569ebdf4ac0e" }
+cluster_submit = { git = "https://github.com/GeoffChurch/cluster_submit.git", rev = "0adaa39c28d761eac8366f478f88740fbd8610b3" }
 epistemetry = { git = "https://github.com/GeoffChurch/epistemetry.git", rev = "3718f91a602ee6c88b7bbdf0a4538493e92b33bd" }
 
 # ---------------------------------------------------------------------------
