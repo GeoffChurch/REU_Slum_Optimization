@@ -322,3 +322,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.coverage.run]
 source = ["reblock"]
 branch = true
+
+[tool.cluster_submit]
+# The entry script the `cluster_submit` command runs, in this repo's .venv, from its root
+# (GeoffChurch/cluster_submit's README, "The command").
+entry = "research/roadless/cluster.py"
