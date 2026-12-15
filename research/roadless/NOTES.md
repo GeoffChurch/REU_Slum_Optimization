@@ -11759,13 +11759,13 @@ Not launched; the owner decides.
 ### Trip greedy on 5810: Trips mu 10 and mu 1 against loops, Detour and growth (2026-12-07)
 
 Shock Reblock's spur10-80 paths with the Trips attraction (`tr<mu>x32r40.tc.w10.s160.m50.b3.p1`:
-each ear credited mu P0 dL_T, the costed ears' L_T solved exactly), run to D 0.15 on one local core
-each: mu 10 697 ears in 99,976 s (27.8 h, past the 12 h budget), mu 1 372 ears in 54,155 s (15.0 h,
-also past it); L_P at the run's end (eps world) 0.9880 and 0.9922, 42 and 51 faces. Both on the
-page (`networks.py add ears`: mu 10 1,592 s, frames 1,403 s, peak 13.0 GB; mu 1 1,271 s, 1,086 s,
-12.2 GB). The page's frames at the slider's 5 / 10 / 15% (.superpowers/sdd/2026-12-06-trips/
-table.py; L_T at W 10 with its error, coverage and shape from trips.py's records; L_E the escape
-note's every home's cheapest trip to the street):
+each ear credited mu P0 dL_T, the costed ears' L_T solved exactly), run to D 0.15 side by side
+locally, each a main process and 12 trip workers: mu 10 697 ears in 99,976 s (27.8 h, past the 12 h
+budget), mu 1 372 ears in 54,155 s (15.0 h, also past it); L_P at the run's end (eps world) 0.9880
+and 0.9922, 42 and 51 faces. Both on the page (`networks.py add ears`: mu 10 1,592 s, frames 1,403
+s, peak 13.0 GB; mu 1 1,271 s, 1,086 s, 12.2 GB). The page's frames at the slider's 5 / 10 / 15%
+(.superpowers/sdd/2026-12-06-trips/table.py; L_T at W 10 with its error, coverage and shape from
+trips.py's records; L_E the escape note's every home's cheapest trip to the street):
 
 | network | D | L_P | L_T (err) | coverage | shape | L_E |
 |---|---|---|---|---|---|---|

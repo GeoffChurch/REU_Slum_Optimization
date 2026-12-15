@@ -219,6 +219,7 @@ import hashlib
 import heapq
 import json
 import multiprocessing
+import os
 import re
 import sys
 import time
@@ -300,8 +301,10 @@ HS_ARMS = (20.0, 40.0, 80.0, 160.0)   # m: horseshoe: the arms compared
 HS_ARM_M = 80.0        # m: horseshoe: the arms the gaps are compared at
 HS_GAPS = (24.0, 16.0, 8.0)           # m: horseshoe: the gaps compared, closing
 OFFER_EARS = 8         # offer: ears built by the divides check plan before the offers are judged
-TRIP_WORKERS = 12      # Trips: processes for the trip world's solves (changes no result: a row's
-                       # Dijkstra is its own; the pool forked, each worker its own World)
+TRIP_WORKERS = int(os.environ.get("EARS_TRIP_WORKERS", "12"))  # Trips: processes for the trip
+                       # world's solves, EARS_TRIP_WORKERS to share the machine (changes no result:
+                       # a row's Dijkstra is its own; the pool forked, each worker its own World;
+                       # 5810, mu 1: the workers ~1 core of the main's ~1.1, so 5 cost ~8% time)
 TRIP_FIELD_ROWS = 4    # Trips: screen sources per field task (changes no result)
 TRIP_HOME_ROWS = 32    # Trips: homes per local-field task (changes no result)
 TRIP_R = gr.ROAD_W / 2.0   # m: Trips' screen: a source's cost to a road at a path pixel, the least
