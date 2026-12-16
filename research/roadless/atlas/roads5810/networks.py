@@ -689,11 +689,15 @@ class Ears:
     """An ears.py run (growth.py's rows): its chart class and words by its candidates and, for
     paths, where they may end (ears.Ends) and what is credited beside P (ears.Attract: Detour's
     detour saving, Trips' trip cost saved), each attraction a class of its own (ATTRACT_CLS)."""
-    SPUR_CLS = {(10.0, 30.0): "es30", (10.0, 80.0): "es80"}    # a spur's (min_m, max_m) -> class
-    # (the ends' class, the attraction's token) -> class: index.html's .edt, .etb, .etr
+    SPUR_CLS = {(10.0, 30.0): "es30", (10.0, 80.0): "es80",     # a spur's (min_m, max_m) -> class
+                (30.0, 80.0): "es3080", (50.0, 80.0): "es5080"}
+    # (the ends' class, the attraction's token) -> class: index.html's .edt, .etb, .etr, .etb30,
+    # .etb50 (Trips mu 1 with spurs at least 30 and 50 m: the stub fans' test)
     ATTRACT_CLS = {("es80", "dt0.1"): "edt",
                    ("es80", "tr1x32r40.tc.w10.s160.m50.b3.p1"): "etb",
-                   ("es80", "tr10x32r40.tc.w10.s160.m50.b3.p1"): "etr"}
+                   ("es80", "tr10x32r40.tc.w10.s160.m50.b3.p1"): "etr",
+                   ("es3080", "tr1x32r40.tc.w10.s160.m50.b3.p1"): "etb30",
+                   ("es5080", "tr1x32r40.tc.w10.s160.m50.b3.p1"): "etb50"}
 
     def __init__(self, plan: str) -> None:
         import ears  # noqa: PLC0415  (its own study, still changing: imported only for its runs)

@@ -11796,3 +11796,45 @@ trips.py's records; L_E the escape note's every home's cheapest trip to the stre
   or Detour's networks, so it is not a hole that lifts L_T past them, but a greedy aimed at L_T
   finds it first. A floor on a spur's length well above 10 m (or a spur charged its corridor's
   walking pixels) is the change that would test whether the Trips credit then builds loops.
+
+### Trips with a spur floor: 30 and 50 m against the stub fans (2026-12-15)
+
+The test the entry above names: Trips mu 1 (`tr1x32r40.tc.w10.s160.m50.b3.p1`) with spurs at least
+30 m (`spur30-80`) and 50 m (`spur50-80`), run to D 0.15 side by side locally with 5 trip workers
+each (EARS_TRIP_WORKERS; 5810's first states ~4% slower than with 12): spur30 239 ears in 34,741 s
+(9.6 h), spur50 181 ears in 24,664 s (6.8 h); both on the page (`networks.py add ears`, classes
+etb30 and etb50). The table (.superpowers/sdd/2026-12-06-trips/table.py, table2.log), at the
+slider's 5 / 10 / 15%:
+
+| network | L_P | L_T (err) | coverage | shape | L_E |
+|---|---|---|---|---|---|
+| shipped loops | .538 / .628 / .679 | .620 (.000) / .658 (.004) / .678 (.004) | .684 / .716 / .731 | .832 / .831 / .833 | .701 / .754 / .777 |
+| Detour dt0.1 | .506 / .610 / .654 | .605 (.004) / .659 (.006) / .689 (.004) | .658 / .706 / .731 | .867 / .864 / .864 | .680 / .749 / .780 |
+| Trips mu 1, spurs 10+ | .481 / .549 / .610 | .604 (.005) / .653 (.007) / .683 (.006) | .673 / .714 / .737 | .826 / .823 / .828 | .693 / .743 / .772 |
+| Trips mu 1, spurs 30+ | .465 / .559 / .592 | .616 (.005) / .669 (.004) / .689 (.004) | .680 / .722 / .741 | .834 / .839 / .833 | .697 / .754 / .773 |
+| Trips mu 1, spurs 50+ | .459 / .576 / .630 | .614 (.008) / .669 (.004) / .691 (.005) | .672 / .720 / .737 | .851 / .847 / .852 | .689 / .746 / .770 |
+
+| run, to D 0.15 | ears | spurs (median) | spurs under 1.2x the floor | loops | faces | hours |
+|---|---|---|---|---|---|---|
+| spurs 10+, no credit | 128 | 118 (71 m) | 1 | 10 | 18 | 5.8 |
+| Detour dt0.1 | 139 | 56 (83 m) | 0 | 83 | 90 | 7.3 |
+| Trips mu 1, spurs 10+ | 372 | 354 (12 m) | 195 | 18 | 52 | 15.0 |
+| Trips mu 1, spurs 30+ | 239 | 199 (38 m) | 85 | 40 | 69 | 9.6 |
+| Trips mu 1, spurs 50+ | 181 | 106 (65 m) | 35 | 75 | 96 | 6.8 |
+| shipped loops | 89 | 0 | 0 | 89 | 94 | 1.7 |
+
+- The floor stops the gaming and the credit then builds loops: at 50 m the plates show a mesh of
+  loops and long spurs, no stub fans (75 loops and 96 faces, the shipped loops' 94); at 30 m the
+  fans thin to combs of 30 -- 40 m bristles along the same corridors.
+- L_T: with either floor Trips leads the loops at 10% (.669 against .658, Detour .659) and ties
+  Detour at 15% (.689 -- .691 against .689; the loops .678); at 5% all within the error. The
+  floor gains .016 over the 10 m floor's .653 at 10%, so the stubs were costing L_T, not buying it.
+- L_P: still below both (spurs 50+ .576 / .630 at 10 / 15%, the loops .628 / .679, Detour .610 /
+  .654); 50 m above 30 m at 10 and 15%.
+- Shape is the 50 m run's gain (.847 -- .852, between the loops' .83 and Detour's .86), coverage
+  the 30 m run's.
+- The uncredited spurs already run long (median 71 m, one under 12 m), so the floor binds only
+  under the credit; a spurs-50+ run without it was not made.
+- Reading (*argued*): with stubs priced out, a greedy on L_T reaches the best L_T at 10% and ties
+  the best at 15%, at a loss of .05 L_P to the loops; it does not dominate either, and the gain
+  over Detour, whose credit needs no trip world and ran 7.3 h, is inside two errors.
