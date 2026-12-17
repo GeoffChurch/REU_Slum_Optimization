@@ -90,7 +90,7 @@ ENV = cs.Uv(extras=(), groups=())
 # debt spec, docs/superpowers/specs/2026-11-15-debt-and-short-jobs.md, section 3): math.inf for
 # both kinds, work lost whole when cut, so the node's length L* is infinite and a run's walltime is
 # its own --time on every node. A reblock job is one task: one array element runs one (block, item)
-# line (cluster_submit's arrays.script), and a task killed at its walltime loses all its work.
+# line (cluster_submit's Batch.script), and a task killed at its walltime loses all its work.
 # Nothing continues it: a resubmit (`resubmit <run>`) runs its failed tasks again from their start,
 # so a walltime shorter than a task would kill it at every attempt. A finite restart is for jobs
 # whose cut loses only part of their work; here the part is the whole. The spec's first bullet for

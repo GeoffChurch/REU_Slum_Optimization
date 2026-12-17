@@ -74,7 +74,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent.parent)]
 import cluster  # noqa: E402
 import cluster_submit as cs  # noqa: E402
 from cluster_submit import RunPlan  # noqa: E402
-from cluster_submit.arrays import Array, route, script  # noqa: E402
+from cluster_submit.arrays import Array, route  # noqa: E402
 from cluster_submit.cli import parser  # noqa: E402
 from cluster_submit.harm import NO_BOOK, VICTIMS, Length, Published, Standing  # noqa: E402
 from cluster_submit.remote import SubprocessRunner  # noqa: E402
@@ -164,8 +164,9 @@ def check_cpu(ids: list[str], items: list[str]) -> None:
             argv = ["submit", "cpu", "guard", "--dry", *pin, "--gpus", str(at_once), *common]
             args, plan, arrays = _plan(argv, tmp / "work", sha=SHA)
             [a] = arrays
-            text = script(PROJECT, "guard", SHA, a, plan.resources, prelude=plan.prelude,
-                          gpus=args.gpus, env=env, named="guard")
+            text = PROJECT.cluster.batch.script(
+                PROJECT, "guard", SHA, a, plan.resources, prelude=plan.prelude,
+                gpus=args.gpus, env=env, named="guard")
             head = [ln for ln in text.splitlines() if ln.startswith("#SBATCH")]
             want = {"#SBATCH --cpus-per-task=1", "#SBATCH --mem=4G",
                     f"#SBATCH --array=0-{len(ids) * len(items) - 1}%{at_once}"}

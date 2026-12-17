@@ -98,7 +98,7 @@ wheels = [
 [[package]]
 name = "cluster-submit"
 version = "0.1.0"
-source = { git = "https://github.com/GeoffChurch/cluster_submit.git?rev=0adaa39c28d761eac8366f478f88740fbd8610b3#0adaa39c28d761eac8366f478f88740fbd8610b3" }
+source = { git = "https://github.com/GeoffChurch/cluster_submit.git?rev=fe54684f2fbd377021b533774ef3c7f0f7a95706#fe54684f2fbd377021b533774ef3c7f0f7a95706" }
 
 [[package]]
 name = "contourpy"
@@ -1602,7 +1602,7 @@ runtime = [
     { name = "shapely" },
     { name = "topology", editable = "ext/topology" },
 ]
-submit = [{ name = "cluster-submit", git = "https://github.com/GeoffChurch/cluster_submit.git?rev=0adaa39c28d761eac8366f478f88740fbd8610b3" }]
+submit = [{ name = "cluster-submit", git = "https://github.com/GeoffChurch/cluster_submit.git?rev=fe54684f2fbd377021b533774ef3c7f0f7a95706" }]
 
 [[package]]
 name = "ruff"
